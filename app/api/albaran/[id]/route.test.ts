@@ -5,22 +5,31 @@ const mocks = vi.hoisted(() => {
   const maybeSingle = vi.fn()
   const eq = vi.fn(() => ({ maybeSingle }))
   const select = vi.fn(() => ({ eq }))
-  const from = vi.fn(() => ({ select }))
+  const perfilMaybeSingle = vi.fn()
+  const perfilEq = vi.fn(() => ({ maybeSingle: perfilMaybeSingle }))
+  const perfilSelect = vi.fn(() => ({ eq: perfilEq }))
+  const from = vi.fn((table: string) => ({
+    select: table === 'perfiles' ? perfilSelect : select
+  }))
   return {
     createClient: vi.fn(),
     getUser: vi.fn(),
     getSession: vi.fn(),
     renderToStream: vi.fn(),
+    AlbaranPDF: vi.fn(() => null),
     from,
     select,
     eq,
-    maybeSingle
+    maybeSingle,
+    perfilSelect,
+    perfilEq,
+    perfilMaybeSingle
   }
 })
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: mocks.createClient }))
 vi.mock('@react-pdf/renderer', () => ({ renderToStream: mocks.renderToStream }))
-vi.mock('@/components/pdf/AlbaranPDF', () => ({ default: () => null }))
+vi.mock('@/components/pdf/AlbaranPDF', () => ({ default: mocks.AlbaranPDF }))
 vi.mock('@/lib/supabaseClient', () => ({
   supabase: { auth: { getSession: mocks.getSession } }
 }))
@@ -49,6 +58,10 @@ beforeEach(() => {
   mocks.getUser.mockResolvedValue({ data: { user: { id: 'usuario-1' } }, error: null })
   mocks.maybeSingle.mockResolvedValue({
     data: { id: 'pedido-1', usuario_id: 'usuario-1', lineas_pedido: [] },
+    error: null
+  })
+  mocks.perfilMaybeSingle.mockResolvedValue({
+    data: { empresa: 'Empresa', contacto: 'Contacto' },
     error: null
   })
   mocks.renderToStream.mockImplementation(async () => Readable.from([Buffer.from('%PDF')]))
@@ -89,6 +102,7 @@ describe('GET albarán', () => {
     })
     const response = await GET(request('token'), context)
     expect(response.status).toBe(403)
+    expect(mocks.from).not.toHaveBeenCalledWith('perfiles')
     expect(mocks.renderToStream).not.toHaveBeenCalled()
   })
 
@@ -101,6 +115,23 @@ describe('GET albarán', () => {
     expect(await response.text()).toBe('%PDF')
     expect(mocks.eq).toHaveBeenCalledWith('id', 'pedido-1')
     expect(mocks.getUser).toHaveBeenCalledWith('token')
+    expect(mocks.perfilSelect).toHaveBeenCalledWith('empresa, contacto')
+    expect(mocks.perfilEq).toHaveBeenCalledWith('id', 'usuario-1')
+    expect(mocks.AlbaranPDF).toHaveBeenCalledWith(expect.objectContaining({
+      cliente: { empresa: 'Empresa', contacto: 'Contacto' }
+    }))
+  })
+
+  it('permite generar un albarán sin perfil, pero no oculta errores de consulta', async () => {
+    mocks.perfilMaybeSingle.mockResolvedValueOnce({ data: null, error: null })
+    expect((await GET(request('token'), context)).status).toBe(200)
+    expect(mocks.AlbaranPDF).toHaveBeenCalledWith(expect.objectContaining({ cliente: null }))
+
+    mocks.renderToStream.mockClear()
+    mocks.perfilMaybeSingle.mockResolvedValueOnce({ data: null, error: { message: 'query failed' } })
+    const response = await GET(request('token'), context)
+    expect(response.status).toBe(500)
+    expect(mocks.renderToStream).not.toHaveBeenCalled()
   })
 })
 

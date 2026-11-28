@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { Readable } from 'node:stream'
-import React from 'react'
 import { renderToStream } from '@react-pdf/renderer'
 import { createClient } from '@supabase/supabase-js'
 
@@ -80,8 +79,19 @@ export async function GET(
       return errorResponse('No tienes permiso para acceder a este pedido', 403)
     }
 
+    const { data: cliente, error: perfilError } = await supabase
+      .from('perfiles')
+      .select('empresa, contacto')
+      .eq('id', pedido.usuario_id)
+      .maybeSingle()
+
+    if (perfilError) {
+      console.error('Error al consultar el perfil para el albarán:', perfilError)
+      return errorResponse('No se pudo consultar el perfil del cliente', 500)
+    }
+
     const stream = await renderToStream(
-      React.createElement(AlbaranPDF, { pedido })
+      AlbaranPDF({ pedido, cliente })
     )
 
     if (!(stream instanceof Readable)) {

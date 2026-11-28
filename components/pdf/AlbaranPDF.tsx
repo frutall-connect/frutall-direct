@@ -207,8 +207,35 @@ badge: {
 })
 
 export default function AlbaranPDF({
-  pedido
-}: any) {
+  pedido,
+  cliente
+}: {
+  pedido: {
+    id: string
+    usuario_id: string
+    estado?: string | null
+    total?: number | null
+    lineas_pedido?: {
+      nombre_producto?: string | null
+      cantidad?: number | null
+      precio?: unknown
+      subtotal?: number | null
+    }[] | null
+  }
+  cliente: { empresa: string | null; contacto: string | null } | null
+}) {
+  const empresa = cliente?.empresa?.trim()
+  const contacto = cliente?.contacto?.trim()
+
+  function formatPrecio(value: unknown) {
+    const isNumericString = typeof value === 'string'
+      && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim())
+    const precio = typeof value === 'number' || isNumericString ? Number(value) : NaN
+
+    return Number.isFinite(precio)
+      ? precio.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })
+      : 'No disponible'
+  }
 
   return (
 
@@ -288,7 +315,7 @@ export default function AlbaranPDF({
     marginBottom: 6
   }}
 >
-  Cliente FrutALL
+  {empresa || contacto || 'Cliente no identificado'}
 </Text>
 
 <Text
@@ -298,6 +325,7 @@ export default function AlbaranPDF({
     lineHeight: 1.6
   }}
 >
+  {empresa && contacto ? `${contacto}\n` : ''}
   Pedido asociado:{'\n'}
   {pedido.usuario_id}
 </Text>
@@ -360,7 +388,7 @@ export default function AlbaranPDF({
 
           {pedido.lineas_pedido?.map(
             (
-              linea: any,
+              linea,
               index: number
             ) => (
 
@@ -397,7 +425,7 @@ export default function AlbaranPDF({
                 </Text>
 
                 <Text style={styles.col3}>
-                  {linea.precio_unitario?.toFixed(2)} €
+                  {formatPrecio(linea.precio)}
                 </Text>
 
                 <Text style={styles.col4}>
