@@ -16,7 +16,7 @@ function renderText(
   precio: unknown
 ) {
   const pedido = {
-    id: 'pedido-1',
+    id: 'pedido-123456789',
     usuario_id: 'usuario-1',
     estado: 'pendiente',
     total: 3,
@@ -26,6 +26,12 @@ function renderText(
 }
 
 describe('AlbaranPDF', () => {
+  it('identifica el pedido asociado con su id completo, no con el id del usuario', () => {
+    const texto = renderText(null, 1.5)
+    expect(texto).toContain('Pedido asociado: pedido-123456789')
+    expect(texto).not.toContain('usuario-1')
+  })
+
   it('muestra la empresa y el contacto, o el contacto como alternativa', () => {
     expect(renderText({ empresa: ' Empresa ', contacto: ' Contacto ' }, 1.5))
       .toContain('Empresa Contacto')

@@ -327,7 +327,7 @@ export default function AlbaranPDF({
 >
   {empresa && contacto ? `${contacto}\n` : ''}
   Pedido asociado:{'\n'}
-  {pedido.usuario_id}
+  {pedido.id}
 </Text>
 
           </View>

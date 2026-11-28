@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { User } from '@supabase/supabase-js'
 
 import Link from 'next/link'
 
@@ -8,14 +9,37 @@ import MobileLayout from '@/components/layout/MobileLayout'
 import BottomNav from '@/components/layout/BottomNav'
 
 import { supabase } from '@/lib/supabaseClient'
+import {
+  cargarPerfilComercial,
+  datosComercialesVacios,
+  guardarPerfilComercial,
+  type DatosComerciales
+} from './perfilComercial'
+
+const camposComerciales: { nombre: keyof DatosComerciales; etiqueta: string }[] = [
+  { nombre: 'empresa', etiqueta: 'Empresa o razón social' },
+  { nombre: 'contacto', etiqueta: 'Persona de contacto' },
+  { nombre: 'telefono', etiqueta: 'Teléfono' },
+  { nombre: 'direccion', etiqueta: 'Dirección' },
+  { nombre: 'cif', etiqueta: 'NIF/CIF' }
+]
 
 export default function CuentaPage() {
 
   const [usuario, setUsuario] =
-    useState<any>(null)
+    useState<User | null>(null)
 
   const [rol, setRol] =
     useState('cliente')
+
+  const [datos, setDatos] = useState<DatosComerciales>(datosComercialesVacios)
+  const [perfilExiste, setPerfilExiste] = useState<boolean | null>(null)
+  const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
+  const guardandoRef = useRef(false)
+  const [errorPerfil, setErrorPerfil] = useState('')
+  const [exito, setExito] = useState('')
+  const [conflicto, setConflicto] = useState(false)
 
   useEffect(() => {
 
@@ -24,38 +48,65 @@ export default function CuentaPage() {
   }, [])
 
   async function cargarUsuario() {
+    setCargando(true)
+    setErrorPerfil('')
+    try {
+      const { data: authData, error } = await supabase.auth.getUser()
+      if (error) throw error
+      if (!authData.user) {
+        window.location.href = '/login'
+        return
+      }
 
-    const { data: authData } =
-      await supabase.auth.getUser()
-
-    const user = authData.user
-
-    if (!user) {
-
-      window.location.href = '/login'
-
-      return
-
+      const perfil = await cargarPerfilComercial(authData.user.id)
+      setUsuario(authData.user)
+      setPerfilExiste(perfil !== null)
+      setRol(perfil?.rol || 'cliente')
+      setDatos(perfil?.datos || datosComercialesVacios)
+    } catch (error) {
+      console.error('Error al consultar el perfil:', error)
+      setErrorPerfil('No se pudieron cargar tus datos. Comprueba tu sesión e inténtalo de nuevo.')
+    } finally {
+      setCargando(false)
     }
+  }
 
-    setUsuario(user)
+  async function guardarDatos(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!usuario || perfilExiste === null || conflicto || guardandoRef.current) return
 
-    const { data } = await supabase
+    guardandoRef.current = true
+    setGuardando(true)
+    setErrorPerfil('')
+    setExito('')
 
-      .from('perfiles')
+    try {
+      const { data: authData, error } = await supabase.auth.getUser()
+      if (error) throw error
+      if (authData.user?.id !== usuario.id) {
+        setErrorPerfil('La sesión ha cambiado. Recarga la página antes de guardar.')
+        return
+      }
 
-      .select('rol')
-
-      .eq('id', user.id)
-
-      .maybeSingle()
-
-    if (data?.rol) {
-
-      setRol(data.rol)
-
+      const resultado = await guardarPerfilComercial(usuario.id, datos, perfilExiste)
+      if (resultado === 'incompleto') {
+        setErrorPerfil('Completa los cinco campos obligatorios.')
+      } else if (resultado === 'conflicto') {
+        setConflicto(true)
+        setErrorPerfil('El perfil ya existe. Recarga la página para revisar sus datos antes de guardar; perderás los cambios no guardados.')
+      } else if (resultado === 'sin_confirmacion') {
+        setErrorPerfil('No se pudo confirmar el guardado. Recarga la página y comprueba tus datos.')
+      } else {
+        setPerfilExiste(true)
+        setExito('Datos comerciales guardados correctamente.')
+      }
+    } catch (error) {
+      console.error('Error al guardar el perfil:', error)
+      setErrorPerfil('No se pudieron guardar tus datos. Inténtalo de nuevo.')
+    } finally {
+      guardandoRef.current = false
+      setGuardando(false)
     }
-
   }
 
   async function cerrarSesion() {
@@ -164,6 +215,65 @@ export default function CuentaPage() {
           </div>
 
         </div>
+
+        {rol === 'cliente' && (
+          <div className="px-4 pb-4">
+            <section className="bg-white rounded-3xl shadow-lg p-5">
+              <h2 className="text-xl font-black">Datos comerciales</h2>
+              <p className="text-sm text-gray-500 mt-1">Todos los campos son obligatorios.</p>
+
+              {cargando && <p className="text-sm text-gray-500 mt-4">Cargando datos...</p>}
+              {errorPerfil && <p role="alert" className="text-sm text-red-700 mt-4">{errorPerfil}</p>}
+              {exito && <p role="status" className="text-sm text-green-700 mt-4">{exito}</p>}
+
+              {!cargando && perfilExiste === null && (
+                <button type="button" onClick={cargarUsuario} className="mt-4 font-bold text-green-700">
+                  Reintentar
+                </button>
+              )}
+
+              {!cargando && perfilExiste !== null && (
+                <form onSubmit={guardarDatos} noValidate className="mt-4 space-y-4">
+                  {camposComerciales.map(({ nombre, etiqueta }) => (
+                    <div key={nombre}>
+                      <label htmlFor={`perfil-${nombre}`} className="block text-sm font-bold mb-1">
+                        {etiqueta} *
+                      </label>
+                      <input
+                        id={`perfil-${nombre}`}
+                        type={nombre === 'telefono' ? 'tel' : 'text'}
+                        value={datos[nombre]}
+                        required
+                        disabled={guardando || conflicto}
+                        onChange={(event) => {
+                          setDatos({ ...datos, [nombre]: event.target.value })
+                          setExito('')
+                        }}
+                        className="w-full p-4 rounded-2xl bg-gray-100"
+                      />
+                    </div>
+                  ))}
+                  <button
+                    type="submit"
+                    disabled={guardando || conflicto}
+                    className="w-full bg-green-700 text-white rounded-2xl py-4 font-black disabled:opacity-50"
+                  >
+                    {guardando ? 'Guardando...' : 'Guardar datos comerciales'}
+                  </button>
+                </form>
+              )}
+              {conflicto && (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-4 font-bold text-green-700"
+                >
+                  Recargar datos
+                </button>
+              )}
+            </section>
+          </div>
+        )}
 
         {/* ACCESS PANELS */}
 
