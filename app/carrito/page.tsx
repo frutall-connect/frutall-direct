@@ -14,6 +14,7 @@ import { useCartStore }
 
 import { supabase }
   from '@/lib/supabaseClient'
+import { validarPerfilAntesDePedido } from './validarPerfilPedido'
 
 export default function CarritoPage() {
 
@@ -47,21 +48,26 @@ export default function CarritoPage() {
 
     if (items.length === 0) return
 
-    // ===== USUARIO =====
+    const validacion = await validarPerfilAntesDePedido()
 
-    const { data: authData } =
-      await supabase.auth.getUser()
-
-    const usuario = authData.user
-
-    console.log(usuario)
-
-    if (!usuario) {
-
+    if (validacion.estado === 'no_autenticado') {
       alert('Debes iniciar sesión')
-
       return
+    }
 
+    if (validacion.estado === 'error_autenticacion') {
+      alert('No se pudo verificar tu sesión. Inicia sesión de nuevo e inténtalo.')
+      return
+    }
+
+    if (validacion.estado === 'error_perfil') {
+      alert('No se pudieron consultar tus datos comerciales. Inténtalo de nuevo.')
+      return
+    }
+
+    if (validacion.estado === 'incompleto') {
+      window.location.assign('/cuenta?perfil=incompleto')
+      return
     }
 
     // ===== CREAR PEDIDO =====
@@ -75,7 +81,7 @@ export default function CarritoPage() {
 
       .insert([{
 
-        usuario_id: usuario.id,
+        usuario_id: validacion.usuarioId,
 
         metodo_pago: metodoPago,
 
@@ -195,8 +201,7 @@ try {
 
       alert('Pedido realizado')
 
-      window.location.href =
-        '/pedidos'
+      window.location.assign('/pedidos')
 
       return
 
@@ -217,7 +222,7 @@ try {
       if (
         sessionError
         || !accessToken
-        || sessionData.session?.user.id !== usuario.id
+        || sessionData.session?.user.id !== validacion.usuarioId
       ) {
 
         alert('Debes iniciar sesión de nuevo')
@@ -282,8 +287,7 @@ try {
 
         clearCart()
 
-        window.location.href =
-          data.url
+        window.location.assign(data.url)
 
         return
 

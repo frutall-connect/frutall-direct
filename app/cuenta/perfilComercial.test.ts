@@ -12,7 +12,11 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@/lib/supabaseClient', () => ({ supabase: { from: mocks.from } }))
 
-import { cargarPerfilComercial, guardarPerfilComercial } from './perfilComercial'
+import {
+  cargarPerfilComercial,
+  guardarPerfilComercial,
+  validarDatosComerciales
+} from './perfilComercial'
 
 const datos = {
   empresa: ' Empresa ',
@@ -27,6 +31,20 @@ beforeEach(() => {
 })
 
 describe('perfil comercial', () => {
+  it('considera incompletos valores nulos, vacíos y solo espacios', () => {
+    expect(validarDatosComerciales({
+      empresa: null,
+      contacto: '',
+      telefono: '   ',
+      direccion: ' Calle 1 ',
+      cif: '123'
+    })).toEqual(['empresa', 'contacto', 'telefono'])
+    expect(validarDatosComerciales(datos)).toEqual([])
+    expect(validarDatosComerciales(null)).toEqual([
+      'empresa', 'contacto', 'telefono', 'direccion', 'cif'
+    ])
+  })
+
   it('carga el perfil propio y presenta los campos nulos vacíos', async () => {
     mocks.maybeSingle.mockResolvedValueOnce({
       data: { rol: 'cliente', empresa: 'Empresa', contacto: null, telefono: null, direccion: null, cif: null },

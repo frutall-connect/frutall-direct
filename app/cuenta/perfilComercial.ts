@@ -16,6 +16,23 @@ export const datosComercialesVacios: DatosComerciales = {
   cif: ''
 }
 
+export function validarDatosComerciales(
+  datos: Partial<Record<keyof DatosComerciales, string | null | undefined>> | null | undefined
+): (keyof DatosComerciales)[] {
+  const campos: (keyof DatosComerciales)[] = [
+    'empresa',
+    'contacto',
+    'telefono',
+    'direccion',
+    'cif'
+  ]
+
+  return campos.filter(campo => {
+    const valor = datos?.[campo]
+    return typeof valor !== 'string' || valor.trim().length === 0
+  })
+}
+
 export async function cargarPerfilComercial(usuarioId: string) {
   const { data, error } = await supabase
     .from('perfiles')
@@ -51,7 +68,7 @@ export async function guardarPerfilComercial(
     cif: datos.cif.trim()
   }
 
-  if (Object.values(comerciales).some(valor => valor.length === 0)) {
+  if (validarDatosComerciales(comerciales).length > 0) {
     return 'incompleto'
   }
 

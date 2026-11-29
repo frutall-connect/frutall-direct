@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 
 import Link from 'next/link'
@@ -25,6 +25,15 @@ const camposComerciales: { nombre: keyof DatosComerciales; etiqueta: string }[] 
   { nombre: 'cif', etiqueta: 'NIF/CIF' }
 ]
 
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener('popstate', callback)
+  return () => window.removeEventListener('popstate', callback)
+}
+
+function getAvisoPedidoSnapshot() {
+  return new URLSearchParams(window.location.search).get('perfil') === 'incompleto'
+}
+
 export default function CuentaPage() {
 
   const [usuario, setUsuario] =
@@ -42,6 +51,11 @@ export default function CuentaPage() {
   const [exito, setExito] = useState('')
   const [conflicto, setConflicto] = useState(false)
   const sugerencia = datosDelRegistro(usuario?.user_metadata)
+  const avisoPedido = useSyncExternalStore(
+    subscribeToLocation,
+    getAvisoPedidoSnapshot,
+    () => false
+  )
 
   useEffect(() => {
 
@@ -158,6 +172,14 @@ export default function CuentaPage() {
           </p>
 
         </div>
+
+        {avisoPedido && (
+          <div className="px-4 pt-4">
+            <p role="alert" className="bg-amber-50 text-amber-900 rounded-2xl p-4 font-bold">
+              Para realizar un pedido, debes completar primero los datos comerciales de tu empresa
+            </p>
+          </div>
+        )}
 
         {/* PERFIL */}
 
