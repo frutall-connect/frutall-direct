@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import Link from 'next/link'
 
 import { supabase } from '@/lib/supabaseClient'
+import { iniciarSesion, registrarCliente } from './registro'
 
 export default function LoginPage() {
 
@@ -30,76 +32,56 @@ export default function LoginPage() {
   const [cif, setCif] =
     useState('')
 
+  const [mensaje, setMensaje] = useState('')
+  const [errorAcceso, setErrorAcceso] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const ocupadoRef = useRef(false)
+
   async function login() {
-
-    const { error } =
-
-      await supabase.auth.signInWithPassword({
-
-        email,
-        password
-
-      })
-
-    if (error) {
-
-      alert(error.message)
-
-      return
-
+    if (ocupadoRef.current) return
+    ocupadoRef.current = true
+    setOcupado(true)
+    setMensaje('')
+    setErrorAcceso('')
+    try {
+      const resultado = await iniciarSesion(email, password)
+      window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
+    } catch {
+      console.error('Error al iniciar sesión o preparar el perfil')
+      setErrorAcceso('No se pudo iniciar sesión o preparar el perfil. Comprueba tus credenciales y vuelve a intentarlo; si ya tienes sesión, revisa Mi Cuenta.')
+    } finally {
+      ocupadoRef.current = false
+      setOcupado(false)
     }
-
-    window.location.href = '/'
-
   }
 
   async function register() {
-
-    const { data, error } =
-
-      await supabase.auth.signUp({
-
+    if (ocupadoRef.current) return
+    ocupadoRef.current = true
+    setOcupado(true)
+    setMensaje('')
+    setErrorAcceso('')
+    try {
+      const resultado = await registrarCliente(
         email,
-        password
-
-      })
-
-    if (error) {
-
-      alert(error.message)
-
-      return
-
+        password,
+        { empresa, contacto, telefono, direccion, cif },
+        `${window.location.origin}/auth/confirmar`
+      )
+      if (resultado === 'incompleto_registro') {
+        setErrorAcceso('Completa los cinco datos comerciales obligatorios.')
+      } else if (resultado === 'confirmacion_pendiente') {
+        setMensaje('Si el registro está disponible, revisa tu correo para confirmar la cuenta. Después podrás iniciar sesión, también desde otro dispositivo.')
+      } else {
+        window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
+      }
+    } catch {
+      console.error('Error al registrar o preparar el perfil')
+      setErrorAcceso('No se pudo completar el registro o guardar el perfil. Si ya confirmaste tu cuenta, intenta iniciar sesión y revisa Mi Cuenta.')
+    } finally {
+      ocupadoRef.current = false
+      setOcupado(false)
     }
-
-    if (data.user) {
-
-      await supabase
-
-        .from('perfiles')
-
-        .upsert([{
-
-          id: data.user.id,
-
-          rol: 'cliente',
-
-          empresa,
-
-          contacto,
-
-          telefono,
-
-          direccion,
-
-          cif
-
-        }])
-
-    }
-
-    alert('Cuenta creada')
-
   }
 
   async function recuperarPassword() {
@@ -191,13 +173,23 @@ export default function LoginPage() {
 
         <div className="space-y-4">
 
+          {mensaje && <p role="status" className="text-sm text-green-700">{mensaje}</p>}
+          {errorAcceso && (
+            <p role="alert" className="text-sm text-red-700">
+              {errorAcceso} <Link href="/cuenta" className="underline">Mi Cuenta</Link>
+            </p>
+          )}
+
           {modoRegistro && (
 
             <>
+              <p className="text-sm text-gray-500">Todos los datos comerciales son obligatorios.</p>
 
               <input
                 type="text"
                 placeholder="Empresa"
+                aria-label="Empresa o razón social, obligatorio"
+                required
                 value={empresa}
                 onChange={(e) =>
                   setEmpresa(
@@ -215,6 +207,8 @@ export default function LoginPage() {
               <input
                 type="text"
                 placeholder="Persona contacto"
+                aria-label="Persona de contacto, obligatorio"
+                required
                 value={contacto}
                 onChange={(e) =>
                   setContacto(
@@ -230,8 +224,10 @@ export default function LoginPage() {
               />
 
               <input
-                type="text"
+                type="tel"
                 placeholder="Teléfono"
+                aria-label="Teléfono, obligatorio"
+                required
                 value={telefono}
                 onChange={(e) =>
                   setTelefono(
@@ -249,6 +245,8 @@ export default function LoginPage() {
               <input
                 type="text"
                 placeholder="Dirección"
+                aria-label="Dirección, obligatorio"
+                required
                 value={direccion}
                 onChange={(e) =>
                   setDireccion(
@@ -266,6 +264,8 @@ export default function LoginPage() {
               <input
                 type="text"
                 placeholder="CIF / NIF"
+                aria-label="CIF o NIF, obligatorio"
+                required
                 value={cif}
                 onChange={(e) =>
                   setCif(
@@ -318,6 +318,7 @@ export default function LoginPage() {
 
             <button
               onClick={login}
+              disabled={ocupado}
               className="
                 w-full
                 bg-green-600
@@ -334,6 +335,7 @@ export default function LoginPage() {
 
             <button
               onClick={register}
+              disabled={ocupado}
               className="
                 w-full
                 bg-black

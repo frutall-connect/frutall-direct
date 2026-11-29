@@ -1,0 +1,92 @@
+import { supabase } from '@/lib/supabaseClient'
+import {
+  cargarPerfilComercial,
+  guardarPerfilComercial,
+  type DatosComerciales
+} from '@/app/cuenta/perfilComercial'
+
+export function datosDelRegistro(metadata: unknown): DatosComerciales | null {
+  if (!metadata || typeof metadata !== 'object' || !('datos_comerciales' in metadata)) return null
+  const datos = metadata.datos_comerciales
+  if (!datos || typeof datos !== 'object') return null
+  if (!('empresa' in datos) || typeof datos.empresa !== 'string'
+    || !('contacto' in datos) || typeof datos.contacto !== 'string'
+    || !('telefono' in datos) || typeof datos.telefono !== 'string'
+    || !('direccion' in datos) || typeof datos.direccion !== 'string'
+    || !('cif' in datos) || typeof datos.cif !== 'string') {
+    return null
+  }
+  const valores = {
+    empresa: datos.empresa.trim(),
+    contacto: datos.contacto.trim(),
+    telefono: datos.telefono.trim(),
+    direccion: datos.direccion.trim(),
+    cif: datos.cif.trim()
+  }
+  return Object.values(valores).every(Boolean) ? valores : null
+}
+
+async function prepararPerfil() {
+  const { data, error } = await supabase.auth.getUser()
+  if (error) throw error
+  if (!data.user) throw new Error('No hay una sesión autenticada')
+
+  const perfil = await cargarPerfilComercial(data.user.id)
+  if (perfil) {
+    return perfil.rol !== 'cliente' || Object.values(perfil.datos).every(valor => valor.trim())
+      ? 'listo'
+      : 'incompleto'
+  }
+
+  const datos = datosDelRegistro(data.user.user_metadata)
+  if (!datos) return 'incompleto'
+
+  const resultado = await guardarPerfilComercial(data.user.id, datos, false)
+  if (resultado === 'guardado') return 'listo'
+  if (resultado === 'conflicto') {
+    const existente = await cargarPerfilComercial(data.user.id)
+    if (!existente) throw new Error('No se pudo consultar el perfil creado')
+    return existente.rol !== 'cliente' || Object.values(existente.datos).every(valor => valor.trim())
+      ? 'listo'
+      : 'incompleto'
+  }
+  throw new Error('No se pudo confirmar la creación del perfil')
+}
+
+export async function registrarCliente(
+  email: string,
+  password: string,
+  datos: DatosComerciales,
+  redirectTo: string
+) {
+  const comerciales = datosDelRegistro({ datos_comerciales: datos })
+  if (!comerciales) return 'incompleto_registro'
+
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { datos_comerciales: comerciales }, emailRedirectTo: redirectTo }
+  })
+  if (error) throw error
+  if (!data.session) return 'confirmacion_pendiente'
+  return prepararPerfil()
+}
+
+export async function iniciarSesion(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  return prepararPerfil()
+}
+
+export async function confirmarRegistro(accessToken: string) {
+  const { data, error } = await supabase.auth.getUser(accessToken)
+  if (error) throw error
+  if (!data.user?.email_confirmed_at) throw new Error('No se pudo confirmar el correo')
+
+  const { data: sesion, error: errorSesion } = await supabase.auth.getUser()
+  if (errorSesion) throw errorSesion
+  if (!sesion.user || sesion.user.id !== data.user.id) {
+    throw new Error('La sesión no coincide con la confirmación')
+  }
+  return prepararPerfil()
+}

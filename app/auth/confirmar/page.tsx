@@ -1,0 +1,63 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+
+export default function ConfirmarCuenta() {
+  const [estado, setEstado] = useState<'cargando' | 'listo' | 'incompleto' | 'error'>('cargando')
+
+  useEffect(() => {
+    let cancelado = false
+
+    async function confirmar() {
+      const fragmento = new URLSearchParams(window.location.hash.slice(1))
+      const parametros = new URLSearchParams(window.location.search)
+      const accessToken = fragmento.get('access_token')
+      const refreshToken = fragmento.get('refresh_token')
+
+      try {
+        if (parametros.has('error') || parametros.has('error_code')
+          || fragmento.has('error') || fragmento.has('error_code') || !accessToken || !refreshToken) {
+          throw new Error('No hay una confirmación válida')
+        }
+        const { confirmarRegistro } = await import('@/app/login/registro')
+        const resultado = await confirmarRegistro(accessToken)
+        if (!cancelado) setEstado(resultado)
+      } catch {
+        if (!cancelado) setEstado('error')
+      } finally {
+        window.history.replaceState(window.history.state, '', window.location.pathname)
+      }
+    }
+
+    void confirmar()
+    return () => { cancelado = true }
+  }, [])
+
+  return (
+    <main className="min-h-screen bg-white flex items-center justify-center p-4">
+      <div className="bg-white rounded-3xl shadow-xl p-8 w-full max-w-md">
+        <h1 className="text-4xl font-black text-green-700">FrutALL</h1>
+        {estado === 'cargando' && <p className="text-gray-500 mt-6">Confirmando tu cuenta...</p>}
+        {estado === 'listo' && (
+          <div className="mt-6">
+            <p role="status">Cuenta confirmada y perfil disponible.</p>
+            <Link href="/" className="block mt-4 font-bold text-green-700">Continuar</Link>
+          </div>
+        )}
+        {estado === 'incompleto' && (
+          <div className="mt-6">
+            <p role="status">Cuenta confirmada. Revisa y completa tus datos comerciales.</p>
+            <Link href="/cuenta" className="block mt-4 font-bold text-green-700">Ir a Mi Cuenta</Link>
+          </div>
+        )}
+        {estado === 'error' && (
+          <div className="mt-6">
+            <p role="alert">No se pudo completar la confirmación o guardar el perfil. Intenta iniciar sesión y revisa tus datos en Mi Cuenta.</p>
+            <Link href="/login" className="block mt-4 font-bold text-green-700">Ir a iniciar sesión</Link>
+          </div>
+        )}
+      </div>
+    </main>
+  )
+}

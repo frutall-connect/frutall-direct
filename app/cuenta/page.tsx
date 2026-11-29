@@ -9,6 +9,7 @@ import MobileLayout from '@/components/layout/MobileLayout'
 import BottomNav from '@/components/layout/BottomNav'
 
 import { supabase } from '@/lib/supabaseClient'
+import { datosDelRegistro } from '@/app/login/registro'
 import {
   cargarPerfilComercial,
   datosComercialesVacios,
@@ -40,6 +41,7 @@ export default function CuentaPage() {
   const [errorPerfil, setErrorPerfil] = useState('')
   const [exito, setExito] = useState('')
   const [conflicto, setConflicto] = useState(false)
+  const sugerencia = datosDelRegistro(usuario?.user_metadata)
 
   useEffect(() => {
 
@@ -234,6 +236,22 @@ export default function CuentaPage() {
 
               {!cargando && perfilExiste !== null && (
                 <form onSubmit={guardarDatos} noValidate className="mt-4 space-y-4">
+                  {sugerencia && Object.values(datos).some(valor => !valor.trim()) && (
+                    <button
+                      type="button"
+                      disabled={guardando || conflicto}
+                      onClick={() => setDatos(actual => ({
+                        empresa: actual.empresa.trim() ? actual.empresa : sugerencia.empresa,
+                        contacto: actual.contacto.trim() ? actual.contacto : sugerencia.contacto,
+                        telefono: actual.telefono.trim() ? actual.telefono : sugerencia.telefono,
+                        direccion: actual.direccion.trim() ? actual.direccion : sugerencia.direccion,
+                        cif: actual.cif.trim() ? actual.cif : sugerencia.cif
+                      }))}
+                      className="text-sm font-bold text-green-700"
+                    >
+                      Completar campos vacíos con datos del registro
+                    </button>
+                  )}
                   {camposComerciales.map(({ nombre, etiqueta }) => (
                     <div key={nombre}>
                       <label htmlFor={`perfil-${nombre}`} className="block text-sm font-bold mb-1">
