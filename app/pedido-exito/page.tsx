@@ -51,8 +51,8 @@ export default function PedidoExitoPage() {
             text-lg
           "
         >
-          Tu pago se ha realizado
-          correctamente.
+          Estamos verificando el pago. El pedido se autorizará para preparación
+          cuando recibamos la confirmación.
         </p>
 
         <Link

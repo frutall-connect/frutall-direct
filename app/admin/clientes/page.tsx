@@ -18,13 +18,17 @@ import AdminGuard
 import { supabase }
   from '@/lib/supabaseClient'
 
+import CondicionesPago, { type CondicionesCliente } from './CondicionesPago'
+
 export default function AdminClientesPage() {
 
   const [clientes, setClientes] =
-    useState<any[]>([])
+    useState<CondicionesCliente[]>([])
+
+  const [errorClientes, setErrorClientes] = useState('')
 
   const [pedidos, setPedidos] =
-    useState<any[]>([])
+    useState<{ usuario_id: string; total: number | null; created_at: string }[]>([])
 
   const [busqueda, setBusqueda] =
     useState('')
@@ -37,12 +41,9 @@ export default function AdminClientesPage() {
 
   async function cargarDatos() {
 
-    const { data: perfilesData } =
+    const { data: perfilesData, error: perfilesError } =
       await supabase
-
-        .from('perfiles')
-
-        .select('*')
+        .rpc('frutall_clientes_comerciales')
 
     const { data: pedidosData } =
       await supabase
@@ -55,7 +56,13 @@ export default function AdminClientesPage() {
           ascending: false
         })
 
-    setClientes(perfilesData || [])
+    if (perfilesError || !Array.isArray(perfilesData)) {
+      console.error('No se pudieron cargar los clientes comerciales', perfilesError)
+      setErrorClientes('No se pudieron cargar las condiciones comerciales.')
+      return
+    }
+    setErrorClientes('')
+    setClientes(perfilesData)
 
     setPedidos(pedidosData || [])
 
@@ -118,7 +125,7 @@ export default function AdminClientesPage() {
 
   return (
 
-    <AdminGuard>
+    <AdminGuard allow={['admin', 'superadmin']}>
 
       <MobileLayout>
 
@@ -186,6 +193,8 @@ export default function AdminClientesPage() {
           {/* CLIENTES */}
 
           <div className="px-4 space-y-5">
+
+            {errorClientes && <p role="alert" className="text-red-700">{errorClientes}</p>}
 
             {clientesConStats.map(
               (cliente) => (
@@ -371,6 +380,8 @@ export default function AdminClientesPage() {
                     </div>
 
                   </div>
+
+                  <CondicionesPago key={JSON.stringify(cliente)} cliente={cliente} alGuardar={cargarDatos} />
 
                   {/* KPIS */}
 

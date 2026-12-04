@@ -108,6 +108,21 @@ function parseClaim(value: unknown): CheckoutClaim | null {
   }
 }
 
+// Raised by the commercial checkout guard when current prices differ from the validated order.
+function isPriceChangedMessage(message: string) {
+  return /precio cambiado|precios o l[ií]neas cambiaron/i.test(message)
+}
+
+function priceChangedResponse() {
+  return NextResponse.json(
+    {
+      error: 'Los precios han cambiado desde que se creó el pedido. No se ha realizado ningún cobro. Revisa y confirma el nuevo importe.',
+      code: 'price_changed'
+    },
+    { status: 409 }
+  )
+}
+
 function claimErrorResponse(code: string) {
   switch (code) {
     case 'not_found':
@@ -161,6 +176,15 @@ function matchesClaimedSession(
 }
 
 export async function POST(request: Request) {
+  // Interruptor global: sin esta variable no se autentica, no se consulta la base de datos
+  // ni se construye el cliente de Stripe, de modo que no puede crearse ninguna sesión.
+  if (process.env.FRUTALL_TARJETA_HABILITADA !== 'true') {
+    return NextResponse.json(
+      { error: 'El pago con tarjeta no está disponible', code: 'card_disabled' },
+      { status: 503 }
+    )
+  }
+
   const accessToken = request.headers
     .get('authorization')
     ?.match(/^Bearer\s+(.+)$/i)?.[1]
@@ -182,7 +206,14 @@ export async function POST(request: Request) {
   }
 
   const pedidoId = requestBody.pedidoId
+  const totalCentsAceptado = requestBody.totalCentsAceptado
 
+  if (
+    totalCentsAceptado !== undefined
+    && (typeof totalCentsAceptado !== 'number' || !Number.isSafeInteger(totalCentsAceptado) || totalCentsAceptado <= 0)
+  ) {
+    return errorResponse('Importe no válido', 400)
+  }
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pedidoId)) {
     return errorResponse('Pedido no válido', 400)
   }
@@ -198,12 +229,27 @@ export async function POST(request: Request) {
   }
 
   try {
-    const authClient = createClient(supabaseUrl, supabaseAnonKey)
+    const authClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { autoRefreshToken: false, persistSession: false }
+    })
     const { data: authData, error: authError } =
       await authClient.auth.getUser(accessToken)
 
     if (authError || !authData.user) {
       return errorResponse('Autenticación no válida', 401)
+    }
+
+    const { data: permitido, error: permisoError } = await authClient.rpc(
+      'frutall_checkout_permitido',
+      { p_pedido_id: pedidoId }
+    )
+    if (permisoError) {
+      console.error('No se pudo verificar la autorización comercial del checkout', permisoError)
+      return errorResponse('No se pudo verificar la autorización comercial', 503)
+    }
+    if (permitido !== true) {
+      return errorResponse('Pedido no autorizado para pago con tarjeta', 403)
     }
 
     const user = authData.user
@@ -243,6 +289,9 @@ export async function POST(request: Request) {
           ? error.code
           : null
         const message = typeof error.message === 'string' ? error.message : ''
+        if (isPriceChangedMessage(message)) {
+          return { claim: null, error: true, priceChanged: true }
+        }
         const errorType =
           code === '42501' ? 'permisos'
             : code === 'PGRST202' || code === '42883' ? 'funcion_no_encontrada'
@@ -293,17 +342,17 @@ export async function POST(request: Request) {
         } else {
           console.error('Checkout claim RPC failed', { code, errorType, messageCategory })
         }
-        return { claim: null, error: true }
+        return { claim: null, error: true, priceChanged: false }
       }
 
       const claim = parseClaim(data)
 
       if (!claim) {
         console.error('Checkout claim RPC returned an invalid response')
-        return { claim: null, error: true }
+        return { claim: null, error: true, priceChanged: false }
       }
 
-      return { claim, error: false }
+      return { claim, error: false, priceChanged: false }
     }
 
     async function expireOpenSession(session: Stripe.Checkout.Session) {
@@ -320,6 +369,8 @@ export async function POST(request: Request) {
     }
 
     let claimResult = await claimCheckout()
+
+    if (claimResult.priceChanged) return priceChangedResponse()
 
     if (claimResult.error || !claimResult.claim) {
       return errorResponse('No se pudo validar el pedido', 500)
@@ -363,6 +414,8 @@ export async function POST(request: Request) {
         claim.attemptId ?? null,
         existingSessionId
       )
+
+      if (claimResult.priceChanged) return priceChangedResponse()
 
       if (claimResult.error || !claimResult.claim) {
         return errorResponse('No se pudo recuperar el pedido', 500)
@@ -559,6 +612,16 @@ export async function POST(request: Request) {
 
     const lineItems = toLineItems(claim.snapshot)
 
+    if (totalCentsAceptado !== undefined && totalCentsAceptado !== claim.totalCents) {
+      return NextResponse.json(
+        {
+          error: 'El importe del pedido ha cambiado. Revisa y confirma el nuevo importe.',
+          code: 'price_changed',
+          totalCents: claim.totalCents
+        },
+        { status: 409 }
+      )
+    }
     const checkoutUrl = await createAndAssociate(claim, lineItems, false)
 
     if (!checkoutUrl) {

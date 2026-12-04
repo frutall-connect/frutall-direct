@@ -15,15 +15,51 @@ import { supabase }
 export default function PickingPage() {
 
   const [productos, setProductos] =
-    useState<any[]>([])
+    useState<{ nombre: string; cantidad: number; ubicacion: string; tipo: string }[]>([])
 
   const [preparados, setPreparados] =
   useState<Record<string, boolean>>({})
 
+  const [errorPicking, setErrorPicking] = useState('')
+
   useEffect(() => {
-
-    cargarPicking()
-
+    type Ubicacion = { codigo?: string; tipo?: string }
+    async function cargarPicking() {
+      const { data, error } = await supabase.rpc('frutall_picking_autorizado')
+      if (error || !Array.isArray(data)) {
+        console.error(error)
+        setErrorPicking('No se pudieron consultar los pedidos autorizados para preparación.')
+        return
+      }
+      const autorizados = data as { producto_id: string; nombre: string; cantidad: number }[]
+      const ubicaciones = new Map<string, Ubicacion>()
+      if (autorizados.length > 0) {
+        const { data: filas, error: errorUbicaciones } = await supabase
+          .from('productos')
+          .select('id, ubicaciones ( codigo, tipo )')
+          .in('id', autorizados.map((p) => p.producto_id))
+        if (errorUbicaciones) console.error(errorUbicaciones)
+        for (const fila of (filas ?? []) as unknown as { id: string; ubicaciones: Ubicacion | Ubicacion[] | null }[]) {
+          const u = Array.isArray(fila.ubicaciones) ? fila.ubicaciones[0] : fila.ubicaciones
+          if (u) ubicaciones.set(fila.id, u)
+        }
+      }
+      const agrupado = new Map<string, { nombre: string; cantidad: number; ubicacion: string; tipo: string }>()
+      for (const p of autorizados) {
+        const u = ubicaciones.get(p.producto_id)
+        const actual = agrupado.get(p.nombre)
+        if (actual) actual.cantidad += Number(p.cantidad)
+        else agrupado.set(p.nombre, {
+          nombre: p.nombre,
+          cantidad: Number(p.cantidad),
+          ubicacion: u?.codigo || 'SIN UBICACIÓN',
+          tipo: u?.tipo || ''
+        })
+      }
+      setErrorPicking('')
+      setProductos([...agrupado.values()].sort((a, b) => a.ubicacion.localeCompare(b.ubicacion)))
+    }
+    void cargarPicking()
   }, [])
 
 function togglePreparado(
@@ -40,148 +76,6 @@ function togglePreparado(
   })
 
 }
-
-  async function cargarPicking() {
-
-    const { data, error } =
-      await supabase
-
-        .from('pedidos')
-
-        .select(`
-          *,
-          lineas_pedido (
-
-  *,
-
-  productos (
-
-    id,
-
-    ubicacion_id,
-
-    ubicaciones (
-
-      codigo,
-
-      tipo
-
-    )
-
-  )
-
-)
-        `)
-
-        .in(
-          'estado',
-          [
-            'pendiente',
-            'preparando'
-          ]
-        )
-
-    if (error || !data) {
-
-      console.error(error)
-
-      return
-
-    }
-
-    const agrupado:
-Record<
-  string,
-  {
-    cantidad: number
-    ubicacion: string
-    tipo: string
-  }
-> = {}
-
-    data.forEach((pedido) => {
-
-      pedido.lineas_pedido?.forEach(
-
-  (linea: any) => {
-
-    const nombre =
-      linea.nombre_producto
-
-    const ubicacion =
-
-      linea.productos
-        ?.ubicaciones
-        ?.codigo || 'SIN UBICACIÓN'
-
-    const tipo =
-
-      linea.productos
-        ?.ubicaciones
-        ?.tipo || ''
-
-    if (!agrupado[nombre]) {
-
-      agrupado[nombre] = {
-
-        cantidad: 0,
-
-        ubicacion,
-
-        tipo
-
-      }
-
-    }
-
-    agrupado[nombre]
-      .cantidad += linea.cantidad
-
-  }
-
-)
-
-    })
-
-    const resultado =
-
-      Object.entries(agrupado)
-
-        .map(
-
-          ([nombre, datos]) => ({
-
-  nombre,
-
-  cantidad:
-    datos.cantidad,
-
-  ubicacion:
-    datos.ubicacion,
-
-  tipo:
-    datos.tipo
-
-})
-
-        )
-
-        .sort(
-
-  (
-    a,
-    b
-  ) =>
-
-    a.ubicacion.localeCompare(
-      b.ubicacion
-    )
-
-)
-
-    setProductos(resultado)
-
-  }
 
   return (
 
@@ -225,6 +119,7 @@ Record<
 
         </div>
 
+        {errorPicking && <p role="alert" className="text-red-700">{errorPicking}</p>}
         <div className="space-y-4">
 
           {productos.map(

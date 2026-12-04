@@ -9,12 +9,21 @@ import { supabase }
 import AdminGuard
   from '@/components/auth/AdminGuard'
 
+type PedidoAdmin = {
+  id: string
+  usuario_id: string
+  metodo_pago: string
+  pagado: boolean
+  total: number
+  estado: string
+}
+
 export default function AdminPedidosPage() {
 
   const [pedidos, setPedidos] =
-    useState<any[]>([])
+    useState<PedidoAdmin[]>([])
 
-  async function cargarPedidos() {
+  async function obtenerPedidos() {
 
     const { data } =
       await supabase
@@ -30,26 +39,30 @@ export default function AdminPedidosPage() {
           }
         )
 
-    setPedidos(data || [])
+    return (data || []) as PedidoAdmin[]
+
+  }
+
+  async function cargarPedidos() {
+
+    setPedidos(await obtenerPedidos())
 
   }
 
   async function cambiarEstado(
-    id: number,
+    id: string,
     estado: string
   ) {
 
-    await supabase
+    const { error } = await supabase.rpc(
+      'frutall_cambiar_estado_pedido',
+      { p_pedido_id: id, p_estado: estado }
+    )
 
-      .from('pedidos')
-
-      .update({
-
-        estado
-
-      })
-
-      .eq('id', id)
+    if (error) {
+      alert(error.message || 'No se pudo actualizar el estado del pedido')
+      return
+    }
 
     cargarPedidos()
 
@@ -57,7 +70,15 @@ export default function AdminPedidosPage() {
 
   useEffect(() => {
 
-    cargarPedidos()
+    let activo = true
+
+    void obtenerPedidos().then(datos => {
+      if (activo) setPedidos(datos)
+    })
+
+    return () => {
+      activo = false
+    }
 
   }, [])
 
@@ -66,6 +87,7 @@ export default function AdminPedidosPage() {
     <AdminGuard
       allow={[
         'admin',
+        'superadmin',
         'almacen'
       ]}
     >

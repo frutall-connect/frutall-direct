@@ -18,81 +18,83 @@ import AdminGuard
 export default function AlmacenPage() {
 
   const [pedidos, setPedidos] =
-    useState<any[]>([])
+    useState<{
+      id: string
+      created_at: string
+      estado: string
+      total: number
+      metodo_pago: string
+      pagado: boolean
+      lineas_pedido: { nombre_producto: string; cantidad: number; subtotal: number }[]
+    }[]>([])
 
-  useEffect(() => {
+  const [errorPedidos, setErrorPedidos] = useState('')
 
-    cargarPedidos()
+  const [historial, setHistorial] = useState<Record<string, {
+    estado_anterior: string | null
+    estado_nuevo: string | null
+    responsable_id: string | null
+    responsable: string | null
+    creado_en: string
+  }[]>>({})
 
-  }, [])
+  async function verHistorial(id: string) {
+    const { data, error } = await supabase.rpc('frutall_historial_pedido', { p_pedido_id: id })
+    if (error || !Array.isArray(data)) {
+      alert('No se pudo consultar el historial del pedido')
+      return
+    }
+    setHistorial(actual => ({ ...actual, [id]: data }))
+  }
 
   async function cargarPedidos() {
 
     const { data, error } =
       await supabase
+        .rpc('frutall_pedidos_preparables')
 
-        .from('pedidos')
-
-        .select(`
-          *,
-          lineas_pedido (*)
-        `)
-
-        .order(
-          'created_at',
-          {
-            ascending: false
-          }
-        )
-
-    if (!error && data) {
-
-      setPedidos(data)
-
+    if (error || !Array.isArray(data)) {
+      console.error('Error al consultar pedidos autorizados', error)
+      setErrorPedidos('No se pudieron consultar los pedidos autorizados para preparación.')
+      return
     }
+    setErrorPedidos('')
+    setPedidos(data)
 
   }
+
+  useEffect(() => {
+    let activo = true
+    async function iniciar() {
+      const { data, error } = await supabase.rpc('frutall_pedidos_preparables')
+      if (!activo) return
+      if (error || !Array.isArray(data)) {
+        console.error('Error al consultar pedidos autorizados', error)
+        setErrorPedidos('No se pudieron consultar los pedidos autorizados para preparación.')
+        return
+      }
+      setPedidos(data)
+    }
+    void iniciar()
+    return () => { activo = false }
+  }, [])
 
   async function cambiarEstado(
     id: string,
     estado: string
   ) {
 
-    console.log(
-      'CLICK:',
-      id,
-      estado
-    )
-
     const {
-      data,
       error
-    } = await supabase
-
-      .from('pedidos')
-
-      .update({
-        estado
-      })
-
-      .eq('id', id)
-
-      .select()
-
-    console.log(
-      'DATA:',
-      data
-    )
-
-    console.log(
-      'ERROR:',
-      error
+    } = await supabase.rpc(
+      'frutall_cambiar_estado_pedido',
+      { p_pedido_id: id, p_estado: estado }
     )
 
     if (error) {
 
       alert(
-        error.message
+        error.message || 'No se pudo actualizar el estado del pedido'
       )
 
       return
@@ -130,7 +132,7 @@ export default function AlmacenPage() {
 
   return (
 
-<AdminGuard allow={['admin', 'almacen']}>
+<AdminGuard allow={['admin', 'superadmin', 'almacen']}>
 
 <>
 
@@ -171,6 +173,7 @@ export default function AlmacenPage() {
 
       </div>
 
+      {errorPedidos && <p role="alert" className="text-red-700">{errorPedidos}</p>}
       <div className="space-y-5">
 
         {pedidos.map((pedido) => (
@@ -241,6 +244,11 @@ export default function AlmacenPage() {
 
             </div>
 
+            <p className="text-sm text-gray-600 mt-2">
+              Económico: {pedido.metodo_pago.replace('_', ' ')} ·{' '}
+              {pedido.pagado ? 'cobrado' : 'cobro pendiente'}
+            </p>
+
             {/* PRODUCTOS */}
 
             <div
@@ -253,7 +261,7 @@ export default function AlmacenPage() {
               {pedido.lineas_pedido?.map(
 
                 (
-                  linea: any,
+                  linea: { nombre_producto: string; cantidad: number; subtotal: number },
                   index: number
                 ) => (
 
@@ -358,7 +366,7 @@ export default function AlmacenPage() {
               "
             >
 
-              <button
+              {['pendiente', 'pagado'].includes(pedido.estado) && <button
 
                 onClick={() =>
                   cambiarEstado(
@@ -368,6 +376,7 @@ export default function AlmacenPage() {
                 }
 
                 className="
+                  col-span-2
                   bg-blue-600
                   text-white
                   rounded-2xl
@@ -378,9 +387,9 @@ export default function AlmacenPage() {
 
                 Preparando
 
-              </button>
+              </button>}
 
-              <button
+              {pedido.estado === 'preparando' && <button
 
                 onClick={() =>
                   cambiarEstado(
@@ -390,6 +399,7 @@ export default function AlmacenPage() {
                 }
 
                 className="
+                  col-span-2
                   bg-purple-600
                   text-white
                   rounded-2xl
@@ -400,9 +410,9 @@ export default function AlmacenPage() {
 
                 Enviado
 
-              </button>
+              </button>}
 
-              <button
+              {pedido.estado === 'enviado' && <button
 
                 onClick={() =>
                   cambiarEstado(
@@ -423,7 +433,26 @@ export default function AlmacenPage() {
 
                 Marcar Entregado
 
+              </button>}
+
+              <button
+                onClick={() => void verHistorial(pedido.id)}
+                className="col-span-2 border rounded-2xl py-2 text-sm"
+              >
+                {historial[pedido.id] ? 'Actualizar historial' : 'Ver historial de estados'}
               </button>
+
+              {historial[pedido.id] && (
+                <ul className="col-span-2 text-sm text-gray-600 space-y-1">
+                  {historial[pedido.id].length === 0 && <li>Sin cambios de estado registrados.</li>}
+                  {historial[pedido.id].map((h, i) => (
+                    <li key={i}>
+                      {new Date(h.creado_en).toLocaleString('es-ES')}: {h.estado_anterior ?? '—'} → {h.estado_nuevo ?? '—'}
+                      {' '}({h.responsable ?? (h.responsable_id ? 'usuario' : 'sistema')})
+                    </li>
+                  ))}
+                </ul>
+              )}
 
             </div>
 

@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
+
 import MobileLayout
   from '@/components/layout/MobileLayout'
 
@@ -16,7 +18,38 @@ import { supabase }
   from '@/lib/supabaseClient'
 import { validarPerfilAntesDePedido } from './validarPerfilPedido'
 
+type MetodoPago = 'tarjeta' | 'contra_entrega' | 'aplazado'
+type Modalidades = {
+  autorizado: boolean
+  tarjeta: boolean
+  contra_entrega: boolean
+  aplazado: boolean
+  predeterminado: MetodoPago | null
+}
+
+function modalidadesValidas(value: unknown): value is Modalidades {
+  if (!value || typeof value !== 'object') return false
+  const datos = value as Record<string, unknown>
+  return typeof datos.autorizado === 'boolean'
+    && typeof datos.tarjeta === 'boolean'
+    && typeof datos.contra_entrega === 'boolean'
+    && typeof datos.aplazado === 'boolean'
+    && (datos.predeterminado === null
+      || datos.predeterminado === 'tarjeta'
+      || datos.predeterminado === 'contra_entrega'
+      || datos.predeterminado === 'aplazado')
+}
+
 export default function CarritoPage() {
+
+  const [modalidades, setModalidades] = useState<Modalidades | null>(null)
+  const [metodoPago, setMetodoPago] = useState<MetodoPago | ''>('')
+  const [errorModalidades, setErrorModalidades] = useState('')
+  const [procesando, setProcesando] = useState(false)
+  const enCurso = useRef(false)
+  const importeConfirmado = useRef<number | null>(null)
+  const reintentoPrecio = useRef(false)
+  const [cambioPrecio, setCambioPrecio] = useState<{ anterior: number; nuevo: number } | null>(null)
 
   const items = useCartStore(
     (state) => state.items
@@ -40,284 +73,141 @@ export default function CarritoPage() {
 
   )
 
-  async function pagar(
-    metodoPago: string
-  ) {
-
-    console.log('PAGAR CLICK')
-
-    if (items.length === 0) return
-
-    const validacion = await validarPerfilAntesDePedido()
-
-    if (validacion.estado === 'no_autenticado') {
-      alert('Debes iniciar sesión')
-      return
+  useEffect(() => {
+    let activo = true
+    async function cargarModalidades() {
+      const { data, error } = await supabase.rpc('frutall_mis_modalidades')
+      if (!activo) return
+      if (error || !modalidadesValidas(data)) {
+        console.error('No se pudieron consultar las modalidades de pago', error)
+        setErrorModalidades('No se pudieron consultar las modalidades de pago. Inicia sesión e inténtalo de nuevo.')
+        return
+      }
+      // Interruptor global de tarjeta: se ignora la modalidad aunque el servidor la devuelva.
+      const tarjetaHabilitada = process.env.NEXT_PUBLIC_FRUTALL_TARJETA_HABILITADA === 'true'
+      const permitidas: Modalidades = tarjetaHabilitada ? data : {
+        ...data,
+        tarjeta: false,
+        predeterminado: data.predeterminado === 'tarjeta' ? null : data.predeterminado
+      }
+      setModalidades(permitidas)
+      setMetodoPago(permitidas.predeterminado && permitidas[permitidas.predeterminado] ? permitidas.predeterminado : '')
     }
-
-    if (validacion.estado === 'error_autenticacion') {
-      alert('No se pudo verificar tu sesión. Inicia sesión de nuevo e inténtalo.')
-      return
-    }
-
-    if (validacion.estado === 'error_perfil') {
-      alert('No se pudieron consultar tus datos comerciales. Inténtalo de nuevo.')
-      return
-    }
-
-    if (validacion.estado === 'incompleto') {
-      window.location.assign('/cuenta?perfil=incompleto')
-      return
-    }
-
-    // ===== CREAR PEDIDO =====
-
-    const {
-      data: pedidoData,
-      error: pedidoError
-    } = await supabase
-
-      .from('pedidos')
-
-      .insert([{
-
-        usuario_id: validacion.usuarioId,
-
-        metodo_pago: metodoPago,
-
-        estado: 'pendiente',
-
-        total
-
-      }])
-
-      .select()
-
-      .single()
-
-    console.log(pedidoData)
-    console.log(pedidoError)
-
-    if (pedidoError || !pedidoData) {
-
-      console.error(pedidoError)
-
-      alert('Error creando pedido')
-
-      return
-
-    }
-
-    // ===== LINEAS =====
-
-    const lineas = items.map(
-      (item) => ({
-
-        pedido_id: pedidoData.id,
-
-        producto_id: item.id,
-
-        nombre_producto: item.nombre,
-
-        precio: item.precio,
-
-        cantidad: item.cantidad,
-
-        subtotal:
-          item.precio * item.cantidad
-
-      })
-    )
-
-    const { error: lineasError } =
-      await supabase
-
-        .from('lineas_pedido')
-
-        .insert(lineas)
-
-    if (lineasError) {
-
-      console.error(lineasError)
-
-      alert('Error creando líneas')
-
-      return
-
-    }
-
-try {
-
-  const waResponse = await fetch(
-
-    '/api/send-whatsapp',
-
-    {
-
-      method: 'POST',
-
-      headers: {
-
-        'Content-Type':
-          'application/json'
-
-      },
-
-      body: JSON.stringify({
-
-        pedidoId:
-          pedidoData.id,
-
-        total,
-
-        metodoPago
-
-      })
-
-    }
-
-  )
-
-  const waData =
-    await waResponse.json()
-
-  console.log(
-    'WHATSAPP RESPONSE:',
-    waData
-  )
-
-} catch (error) {
-
-  console.error(
-    'ERROR WHATSAPP:',
-    error
-  )
-
-}    // ===== PEDIDO SIN PAGO =====
-
-    if (metodoPago === 'pendiente') {
-
-      clearCart()
-
-      alert('Pedido realizado')
-
-      window.location.assign('/pedidos')
-
-      return
-
-    }
-
-    // ===== STRIPE =====
-
+    void cargarModalidades()
+    return () => { activo = false }
+  }, [])
+
+  async function pagar() {
+    if (enCurso.current || items.length === 0 || !metodoPago || !modalidades?.autorizado || !modalidades[metodoPago]) return
+    enCurso.current = true
+    setProcesando(true)
     try {
-
-      const {
-        data: sessionData,
-        error: sessionError
-      } = await supabase.auth.getSession()
-
-      const accessToken =
-        sessionData.session?.access_token
-
-      if (
-        sessionError
-        || !accessToken
-        || sessionData.session?.user.id !== validacion.usuarioId
-      ) {
-
+      const validacion = await validarPerfilAntesDePedido()
+      if (validacion.estado === 'incompleto') {
+        window.location.assign('/cuenta?perfil=incompleto')
+        return
+      }
+      if (validacion.estado !== 'valido') {
+        alert('No se pudieron verificar tu sesión y tus datos comerciales.')
+        return
+      }
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+      if (sessionError || !accessToken || sessionData.session?.user.id !== validacion.usuarioId) {
         alert('Debes iniciar sesión de nuevo')
-
         return
-
       }
+      const cantidades = new Map<string, number>()
+      for (const item of items) {
+        cantidades.set(item.id, (cantidades.get(item.id) ?? 0) + item.cantidad)
+      }
+      const lineas = Array.from(cantidades, ([producto_id, cantidad]) => ({ producto_id, cantidad }))
+      const contenido = JSON.stringify({ usuario: validacion.usuarioId, metodoPago, lineas })
+      const almacenada = sessionStorage.getItem('frutall-solicitud-pedido')
+      const anterior: unknown = almacenada ? JSON.parse(almacenada) : null
+      const registro = anterior && typeof anterior === 'object'
+        && 'contenido' in anterior && anterior.contenido === contenido
+        && 'id' in anterior && typeof anterior.id === 'string'
+        ? { contenido, id: anterior.id }
+        : { contenido, id: crypto.randomUUID() }
+      sessionStorage.setItem('frutall-solicitud-pedido', JSON.stringify(registro))
 
-      const response = await fetch(
+      const aceptadoCents = importeConfirmado.current
+        ?? items.reduce((acc, item) => acc + Math.round(item.precio * 100) * item.cantidad, 0)
+      const { data: pedido, error } = await supabase.rpc('frutall_crear_pedido', {
+        p_solicitud_id: registro.id,
+        p_metodo_pago: metodoPago,
+        p_lineas: lineas,
+        p_total_aceptado_cents: aceptadoCents
+      })
+      if (!error && pedido?.ok === false && pedido.code === 'price_changed'
+        && Number.isSafeInteger(pedido.total_cents) && pedido.total_cents > 0) {
+        setCambioPrecio({ anterior: aceptadoCents, nuevo: pedido.total_cents })
+        reintentoPrecio.current = false
+        return
+      }
+      if (error || !pedido || pedido.ok !== true || typeof pedido.pedido_id !== 'string'
+        || !Number.isSafeInteger(pedido.total_cents) || pedido.total_cents <= 0) {
+        console.error('No se pudo crear el pedido', error)
+        alert('No se pudo validar el pedido. Comprueba los productos y tus modalidades autorizadas.')
+        return
+      }
+      importeConfirmado.current = null
+      setCambioPrecio(null)
 
-        '/api/create-checkout',
-
-        {
-
+      if (metodoPago === 'tarjeta') {
+        const response = await fetch('/api/create-checkout', {
           method: 'POST',
-
-          headers: {
-
-            'Content-Type':
-              'application/json',
-
-            Authorization:
-              `Bearer ${accessToken}`
-
-          },
-
-          body: JSON.stringify({
-
-            pedidoId:
-              pedidoData.id
-
-          })
-
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ pedidoId: pedido.pedido_id, totalCentsAceptado: pedido.total_cents })
+        })
+        const data = await response.json()
+        if (!response.ok || typeof data?.url !== 'string') {
+          if (data?.code === 'price_changed') {
+            sessionStorage.removeItem('frutall-solicitud-pedido')
+            importeConfirmado.current = null
+            if (Number.isSafeInteger(data.totalCents)) {
+              setCambioPrecio({ anterior: pedido.total_cents, nuevo: data.totalCents })
+              return
+            }
+            // Re-validate once with a new request id so the server reports the new total.
+            if (!reintentoPrecio.current) {
+              reintentoPrecio.current = true
+              setTimeout(() => { void pagar() }, 0)
+              return
+            }
+            reintentoPrecio.current = false
+          }
+          alert(typeof data?.error === 'string' ? data.error : 'No se pudo iniciar el pago')
+          return
         }
-
-      )
-
-      console.log(response)
-
-      const text =
-        await response.text()
-
-      console.log(text)
-
-      let data = null
-
-      try {
-
-        data = JSON.parse(text)
-
-      } catch {
-
-        console.log(
-          'Respuesta no JSON'
-        )
-
-      }
-
-      console.log(data)
-
-      if (data?.url) {
-
+        sessionStorage.removeItem('frutall-solicitud-pedido')
         clearCart()
-
         window.location.assign(data.url)
-
         return
-
       }
 
-      if (data?.ok) {
-
-        alert('API funcionando')
-
-        return
-
+      const response = await fetch('/api/send-whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ pedidoId: pedido.pedido_id })
+      })
+      if (!response.ok) {
+        console.error('No se pudo notificar el pedido', response.status)
+        alert('Pedido registrado, pero no se pudo enviar la notificación. Contacta con FRUTALL.')
+      } else {
+        alert('Pedido realizado')
       }
-
-      console.log(data)
-
-      alert(
-  data?.error ||
-  'Error iniciando pago'
-)
-
+      sessionStorage.removeItem('frutall-solicitud-pedido')
+      clearCart()
+      window.location.assign('/pedidos')
     } catch (error) {
-
-      console.error(error)
-
-      alert(
-        'Fetch Stripe roto'
-      )
-
+      console.error('Error al formalizar el pedido', error)
+      alert('No se pudo completar la operación. Puedes volver a intentarlo.')
+    } finally {
+      enCurso.current = false
+      setProcesando(false)
     }
-
   }
 
   return (
@@ -541,7 +431,7 @@ try {
                     font-black
                   "
                 >
-                  Total
+                  Total estimado
                 </span>
 
                 <span
@@ -556,47 +446,54 @@ try {
 
               </div>
 
-              <button
-
-                onClick={() => pagar('tarjeta')}
-
-                className="
-                  w-full
-                  mt-6
-                  bg-black
-                  hover:bg-gray-900
-                  text-white
-                  py-4
-                  rounded-2xl
-                  font-black
-                  text-lg
-                "
-              >
-
-                Pagar con tarjeta
-
-              </button>
-
-              <button
-
-                onClick={() => pagar('pendiente')}
-
-                className="
-                  w-full
-                  mt-4
-                  bg-green-600
-                  hover:bg-green-700
-                  text-white
-                  py-4
-                  rounded-2xl
-                  font-black
-                  text-lg
-                "
-              >
-
-                Hacer pedido sin pagar
-
-              </button>
+              <p className="text-sm text-gray-500 mt-2">
+                El precio final se calcula al validar el pedido.
+              </p>
+              {errorModalidades && <p role="alert" className="text-red-700 mt-4">{errorModalidades}</p>}
+              {cambioPrecio && (
+                <div role="alert" className="mt-4 border border-amber-500 rounded-xl p-3 text-sm">
+                  <p>
+                    El importe ha cambiado: de {(cambioPrecio.anterior / 100).toFixed(2)} € a{' '}
+                    {(cambioPrecio.nuevo / 100).toFixed(2)} €. No se ha realizado ningún cobro.
+                  </p>
+                  <button
+                    disabled={procesando}
+                    className="mt-2 mr-2 border rounded-lg px-3 py-1"
+                    onClick={() => {
+                      importeConfirmado.current = cambioPrecio.nuevo
+                      setCambioPrecio(null)
+                      void pagar()
+                    }}
+                  >Confirmar nuevo importe</button>
+                  <button
+                    className="mt-2 border rounded-lg px-3 py-1"
+                    onClick={() => { importeConfirmado.current = null; setCambioPrecio(null) }}
+                  >Cancelar</button>
+                </div>
+              )}
+              {modalidades && !modalidades.autorizado && (
+                <p role="alert" className="text-red-700 mt-4">Tu cuenta no está autorizada para realizar pedidos. Contacta con FRUTALL.</p>
+              )}
+              {modalidades?.autorizado && !modalidades.tarjeta && !modalidades.contra_entrega && !modalidades.aplazado && (
+                <p role="alert" className="text-red-700 mt-4">No tienes modalidades de pago autorizadas. Contacta con FRUTALL.</p>
+              )}
+              {modalidades?.autorizado && (modalidades.tarjeta || modalidades.contra_entrega || modalidades.aplazado) && (
+                <>
+                  <label htmlFor="metodo-pago" className="block font-bold mt-4">Forma de pago</label>
+                  <select id="metodo-pago" value={metodoPago}
+                    onChange={event => setMetodoPago(event.target.value as MetodoPago | '')}
+                    disabled={procesando} className="w-full border rounded-xl p-3 mt-2">
+                    <option value="">Selecciona una modalidad</option>
+                    {modalidades.tarjeta && <option value="tarjeta">Tarjeta anticipada</option>}
+                    {modalidades.contra_entrega && <option value="contra_entrega">Contra entrega</option>}
+                    {modalidades.aplazado && <option value="aplazado">Pago aplazado</option>}
+                  </select>
+                  <button onClick={pagar} disabled={!metodoPago || procesando}
+                    className="w-full mt-4 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white py-4 rounded-2xl font-black text-lg">
+                    {procesando ? 'Validando pedido…' : 'Formalizar pedido'}
+                  </button>
+                </>
+              )}
 
             </div>
 
