@@ -66,11 +66,12 @@ export default function PedidoDetallePage() {
   return (
 
     <AdminGuard
-      allow={[
-        'admin',
-        'almacen'
-      ]}
-    >
+  allow={[
+    'admin',
+    'superadmin',
+    'almacen'
+  ]}
+>
 
     {!pedido ? (
 

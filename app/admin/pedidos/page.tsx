@@ -224,8 +224,12 @@ export default function AdminPedidosPage() {
                   </option>
 
                   <option value="entregado">
-                    Entregado
-                  </option>
+  Entregado
+</option>
+
+<option value="cancelado">
+  Cancelado
+</option>
 
                 </select>
 
