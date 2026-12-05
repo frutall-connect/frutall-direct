@@ -238,7 +238,8 @@ const addItem =
 
           envase: 'Caja',
 
-          variedad: 'Normal'
+          variedad: 'Normal',
+          precio_tipo: 'oferta'
 
         })
 

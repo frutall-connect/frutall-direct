@@ -81,9 +81,25 @@ const busquedaUrl =
         `)
 
     if (!error && data) {
-
-      setProductos(data)
-
+      const { data: preciosCliente, error: errorPrecios } = await supabase.rpc('frutall_mis_precios')
+      if (errorPrecios) {
+        // El catálogo también puede consultarse sin sesión; en ese caso se muestra la tarifa.
+        setProductos(data)
+        return
+      }
+      const precios = new Map<string, number>()
+      if (Array.isArray(preciosCliente)) {
+        for (const fila of preciosCliente as { producto_id?: unknown; precio?: unknown }[]) {
+          const precio = Number(fila.precio)
+          if (typeof fila.producto_id === 'string' && Number.isFinite(precio) && precio > 0) {
+            precios.set(fila.producto_id, precio)
+          }
+        }
+      }
+      setProductos(data.map(producto => ({
+        ...producto,
+        precio: precios.get(producto.id) ?? producto.precio
+      })))
     }
 
   }

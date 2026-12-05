@@ -19,6 +19,7 @@ import { supabase }
   from '@/lib/supabaseClient'
 
 import CondicionesPago, { type CondicionesCliente } from './CondicionesPago'
+import PreciosCliente from './PreciosCliente'
 
 export default function AdminClientesPage() {
 
@@ -382,6 +383,7 @@ export default function AdminClientesPage() {
                   </div>
 
                   <CondicionesPago key={JSON.stringify(cliente)} cliente={cliente} alGuardar={cargarDatos} />
+                  <PreciosCliente clienteId={cliente.id} />
 
                   {/* KPIS */}
 

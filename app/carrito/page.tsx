@@ -63,6 +63,10 @@ export default function CarritoPage() {
     (state) => state.clearCart
   )
 
+  const setItems = useCartStore(
+    (state) => state.setItems
+  )
+
   const total = items.reduce(
 
     (acc, item) =>
@@ -72,6 +76,33 @@ export default function CarritoPage() {
     0
 
   )
+
+  useEffect(() => {
+    let activo = true
+    async function actualizarPreciosCliente() {
+      if (items.length === 0) return
+      const { data, error } = await supabase.rpc('frutall_mis_precios')
+      if (!activo || error || !Array.isArray(data)) return
+      const precios = new Map<string, number>()
+      for (const fila of data as { producto_id?: unknown; precio?: unknown }[]) {
+        const precio = Number(fila.precio)
+        if (typeof fila.producto_id === 'string' && Number.isFinite(precio) && precio > 0) {
+          precios.set(fila.producto_id, precio)
+        }
+      }
+      let cambio = false
+      const actualizados = items.map(item => {
+        if (item.precio_tipo === 'oferta') return item
+        const precio = precios.get(item.id)
+        if (precio === undefined || precio === item.precio) return item
+        cambio = true
+        return { ...item, precio }
+      })
+      if (cambio) setItems(actualizados)
+    }
+    void actualizarPreciosCliente()
+    return () => { activo = false }
+  }, [items, setItems])
 
   useEffect(() => {
     let activo = true

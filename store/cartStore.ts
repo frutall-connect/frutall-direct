@@ -18,6 +18,8 @@ interface CartItem {
 
   variedad?: string
 
+  precio_tipo?: 'tarifa' | 'oferta'
+
 }
 
 interface CartStore {
@@ -58,6 +60,8 @@ export const useCartStore = create<CartStore>()(
 
               && item.variedad === producto.variedad
 
+              && (item.precio_tipo ?? 'tarifa') === (producto.precio_tipo === 'oferta' ? 'oferta' : 'tarifa')
+
           )
 
           // SI YA EXISTE → SUMAR CANTIDAD
@@ -71,6 +75,7 @@ export const useCartStore = create<CartStore>()(
                 item.id === producto.id
                 && item.envase === producto.envase
                 && item.variedad === producto.variedad
+                && (item.precio_tipo ?? 'tarifa') === (producto.precio_tipo === 'oferta' ? 'oferta' : 'tarifa')
 
                   ? {
 
@@ -109,7 +114,8 @@ export const useCartStore = create<CartStore>()(
 
                 envase: producto.envase,
 
-                variedad: producto.variedad
+                variedad: producto.variedad,
+                precio_tipo: producto.precio_tipo === 'oferta' ? 'oferta' : 'tarifa'
 
               }
 
