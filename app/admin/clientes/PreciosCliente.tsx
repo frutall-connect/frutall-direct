@@ -61,6 +61,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
   const [hastaPrecio, setHastaPrecio] = useState('')
   const [abierto, setAbierto] = useState(false)
   const [cargando, setCargando] = useState(true)
+  const [reglasDisponibles, setReglasDisponibles] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [mensaje, setMensaje] = useState('')
 
@@ -71,30 +72,48 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
 
   async function cargar() {
     setCargando(true)
+    setReglasDisponibles(false)
     const [productosResult, reglasResult] = await Promise.all([
       supabase.from('productos').select('id,nombre,unidad,disponible,precio').order('nombre'),
       supabase.rpc('frutall_admin_precios_cliente', { p_cliente_id: clienteId })
     ])
 
-    if (productosResult.error || reglasResult.error || !reglasResult.data) {
+    if (productosResult.error) {
+      console.error('No se pudieron cargar los artículos para precios personalizados', productosResult.error)
+    } else {
+      setProductos((productosResult.data || []) as ProductoPrecio[])
+    }
+
+    if (reglasResult.error || !reglasResult.data) {
       console.error('No se pudieron cargar los precios del cliente', productosResult.error || reglasResult.error)
-      setMensaje('No se pudieron cargar los precios personalizados.')
+      setCondiciones({ ajustes: [], precios: [] })
+      setMensaje(productosResult.error
+        ? 'No se pudieron cargar los artículos ni las condiciones de precios.'
+        : 'Los artículos están cargados, pero falta preparar las reglas de precios en Supabase de pruebas.')
       setCargando(false)
       return
     }
 
-    setProductos((productosResult.data || []) as ProductoPrecio[])
+    setReglasDisponibles(true)
     const datos = reglasResult.data as Partial<CondicionesPrecio>
     setCondiciones({
       ajustes: Array.isArray(datos.ajustes) ? datos.ajustes : [],
       precios: Array.isArray(datos.precios) ? datos.precios : []
     })
-    setMensaje('')
+    setMensaje(productosResult.error
+      ? 'No se pudieron cargar los artículos. Comprueba los permisos del catálogo.'
+      : (productosResult.data || []).some((producto: ProductoPrecio) => producto.disponible && producto.unidad)
+        ? ''
+        : 'No hay artículos disponibles con unidad de tarifa para asignar un precio exacto.')
     setCargando(false)
   }
 
   async function guardarPorcentaje(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!reglasDisponibles) {
+      setMensaje('Las reglas de precios aún no están preparadas en Supabase de pruebas.')
+      return
+    }
     const valor = Number(porcentaje.replace(',', '.'))
     if (!porcentaje.trim() || !Number.isFinite(valor) || valor <= -100 || valor > 10000 || !desdePorcentaje) {
       setMensaje('Indica un ajuste superior a -100 %, hasta 10.000 %, y su fecha de inicio.')
@@ -121,6 +140,10 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
 
   async function guardarPrecio(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!reglasDisponibles) {
+      setMensaje('Las reglas de precios aún no están preparadas en Supabase de pruebas.')
+      return
+    }
     const producto = productos.find(item => item.id === productoId)
     const valor = Number(precio.replace(',', '.'))
     if (!producto || !Number.isFinite(valor) || valor < 0.01 || !desdePrecio) {
@@ -199,7 +222,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
                   onChange={event => setHastaPorcentaje(event.target.value)} className="mt-1 block w-full rounded-xl border p-3" disabled={guardando} />
               </label>
             </div>
-            <button type="submit" disabled={guardando} className="rounded-xl bg-gray-900 px-4 py-2 font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={guardando || !reglasDisponibles} className="rounded-xl bg-gray-900 px-4 py-2 font-semibold text-white disabled:opacity-50">
               Guardar ajuste porcentual
             </button>
           </form>
@@ -245,7 +268,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
                   onChange={event => setHastaPrecio(event.target.value)} className="mt-1 block w-full rounded-xl border p-3" disabled={guardando} />
               </label>
             </div>
-            <button type="submit" disabled={guardando || !productos.some(item => item.disponible && item.unidad)} className="rounded-xl bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={guardando || !reglasDisponibles || !productos.some(item => item.disponible && item.unidad)} className="rounded-xl bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
               Guardar precio exacto
             </button>
           </form>
