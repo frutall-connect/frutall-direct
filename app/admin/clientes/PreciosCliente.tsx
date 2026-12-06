@@ -97,7 +97,8 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
 
     const articulosConUnidad = articulos.filter(producto => Boolean(producto.unidad?.trim()))
     if (productosResult.error) {
-      setMensaje('No se pudieron cargar los artículos. Comprueba que la función segura del catálogo esté instalada en Supabase y que tu usuario sea administrador.')
+      const codigo = productosResult.error.code || 'sin código'
+      setMensaje(`Error de catálogo [${codigo}]: ${productosResult.error.message}`)
     } else if (articulos.length === 0) {
       setMensaje('La consulta al catálogo devolvió 0 artículos. Comprueba la conexión de Supabase y el acceso de lectura a productos.')
     } else if (articulosConUnidad.length === 0) {
