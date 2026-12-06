@@ -73,14 +73,14 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
     setCargando(true)
     setReglasDisponibles(false)
     const [productosResult, reglasResult] = await Promise.all([
-      supabase.from('productos').select('id,nombre,unidad,precio').order('nombre'),
+      supabase.rpc('frutall_admin_productos_precios'),
       supabase.rpc('frutall_admin_precios_cliente', { p_cliente_id: clienteId })
     ])
 
     const articulos = (productosResult.data || []) as ProductoPrecio[]
     setProductos(articulos)
     if (productosResult.error) {
-      console.error('No se pudieron cargar los artículos para precios personalizados', productosResult.error)
+      console.error('No se pudieron cargar los artículos mediante el RPC administrativo', productosResult.error)
     }
 
     if (reglasResult.error || !reglasResult.data) {
@@ -97,7 +97,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
 
     const articulosConUnidad = articulos.filter(producto => Boolean(producto.unidad?.trim()))
     if (productosResult.error) {
-      setMensaje('No se pudo leer el catálogo de artículos. Comprueba la conexión y los permisos de lectura de productos.')
+      setMensaje('No se pudieron cargar los artículos. Comprueba que la función segura del catálogo esté instalada en Supabase y que tu usuario sea administrador.')
     } else if (articulos.length === 0) {
       setMensaje('La consulta al catálogo devolvió 0 artículos. Comprueba la conexión de Supabase y el acceso de lectura a productos.')
     } else if (articulosConUnidad.length === 0) {
