@@ -7,7 +7,6 @@ type ProductoPrecio = {
   id: string
   nombre: string
   unidad: string | null
-  disponible: boolean
   precio: number
 }
 
@@ -74,7 +73,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
     setCargando(true)
     setReglasDisponibles(false)
     const [productosResult, reglasResult] = await Promise.all([
-      supabase.from('productos').select('id,nombre,unidad,disponible,precio').order('nombre'),
+      supabase.from('productos').select('id,nombre,unidad,precio').order('nombre'),
       supabase.rpc('frutall_admin_precios_cliente', { p_cliente_id: clienteId })
     ])
 
@@ -96,13 +95,13 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
       })
     }
 
-    const articulosVendibles = articulos.filter(producto => producto.disponible && producto.unidad)
+    const articulosConUnidad = articulos.filter(producto => Boolean(producto.unidad?.trim()))
     if (productosResult.error) {
       setMensaje('No se pudo leer el catálogo de artículos. Comprueba la conexión y los permisos de lectura de productos.')
     } else if (articulos.length === 0) {
       setMensaje('La consulta al catálogo devolvió 0 artículos. Comprueba la conexión de Supabase y el acceso de lectura a productos.')
-    } else if (articulosVendibles.length === 0) {
-      setMensaje(`Se cargaron ${articulos.length} artículos, pero ninguno está disponible y tiene unidad de tarifa.`)
+    } else if (articulosConUnidad.length === 0) {
+      setMensaje(`Se cargaron ${articulos.length} artículos, pero ninguno tiene unidad de tarifa.`)
     } else if (reglasResult.error || !reglasResult.data) {
       setMensaje('El catálogo sí se cargó, pero faltan las reglas de precios personalizados en Supabase.')
     } else {
@@ -241,12 +240,12 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
 
           <form onSubmit={guardarPrecio} className="rounded-2xl bg-white p-4 space-y-3">
             <h4 className="font-semibold">Precio exacto por artículo</h4>
-            <p className="text-xs text-gray-600">El precio se aplica al artículo vendible y a su unidad de tarifa actual.</p>
+            <p className="text-xs text-gray-600">El precio se aplica al artículo y a su unidad de tarifa actual.</p>
             <label className="block text-sm">Artículo
               <select aria-label="Artículo para precio exacto" required value={productoId} onChange={event => setProductoId(event.target.value)}
                 className="mt-1 block w-full rounded-xl border p-3" disabled={guardando}>
                 <option value="">Selecciona un artículo…</option>
-                {productos.filter(item => item.disponible && item.unidad).map(producto => (
+                {productos.filter(item => Boolean(item.unidad?.trim())).map(producto => (
                   <option key={producto.id} value={producto.id}>{producto.nombre} · {producto.unidad || 'unidad'}</option>
                 ))}
               </select>
@@ -271,7 +270,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
                   onChange={event => setHastaPrecio(event.target.value)} className="mt-1 block w-full rounded-xl border p-3" disabled={guardando} />
               </label>
             </div>
-            <button type="submit" disabled={guardando || !reglasDisponibles || !productos.some(item => item.disponible && item.unidad)} className="rounded-xl bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={guardando || !reglasDisponibles || !productos.some(item => Boolean(item.unidad?.trim()))} className="rounded-xl bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
               Guardar precio exacto
             </button>
           </form>
