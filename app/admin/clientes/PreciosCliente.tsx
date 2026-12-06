@@ -78,40 +78,43 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
       supabase.rpc('frutall_admin_precios_cliente', { p_cliente_id: clienteId })
     ])
 
+    const articulos = (productosResult.data || []) as ProductoPrecio[]
+    setProductos(articulos)
     if (productosResult.error) {
       console.error('No se pudieron cargar los artículos para precios personalizados', productosResult.error)
-    } else {
-      setProductos((productosResult.data || []) as ProductoPrecio[])
     }
 
     if (reglasResult.error || !reglasResult.data) {
-      console.error('No se pudieron cargar los precios del cliente', productosResult.error || reglasResult.error)
+      console.error('No se pudieron cargar las reglas de precios del cliente', reglasResult.error)
       setCondiciones({ ajustes: [], precios: [] })
-      setMensaje(productosResult.error
-        ? 'No se pudieron cargar los artículos ni las condiciones de precios.'
-        : 'Los artículos están cargados, pero falta preparar las reglas de precios en Supabase de pruebas.')
-      setCargando(false)
-      return
+    } else {
+      setReglasDisponibles(true)
+      const datos = reglasResult.data as Partial<CondicionesPrecio>
+      setCondiciones({
+        ajustes: Array.isArray(datos.ajustes) ? datos.ajustes : [],
+        precios: Array.isArray(datos.precios) ? datos.precios : []
+      })
     }
 
-    setReglasDisponibles(true)
-    const datos = reglasResult.data as Partial<CondicionesPrecio>
-    setCondiciones({
-      ajustes: Array.isArray(datos.ajustes) ? datos.ajustes : [],
-      precios: Array.isArray(datos.precios) ? datos.precios : []
-    })
-    setMensaje(productosResult.error
-      ? 'No se pudieron cargar los artículos. Comprueba los permisos del catálogo.'
-      : (productosResult.data || []).some((producto: ProductoPrecio) => producto.disponible && producto.unidad)
-        ? ''
-        : 'No hay artículos disponibles con unidad de tarifa para asignar un precio exacto.')
+    const articulosVendibles = articulos.filter(producto => producto.disponible && producto.unidad)
+    if (productosResult.error) {
+      setMensaje('No se pudo leer el catálogo de artículos. Comprueba la conexión y los permisos de lectura de productos.')
+    } else if (articulos.length === 0) {
+      setMensaje('La consulta al catálogo devolvió 0 artículos. Comprueba la conexión de Supabase y el acceso de lectura a productos.')
+    } else if (articulosVendibles.length === 0) {
+      setMensaje(`Se cargaron ${articulos.length} artículos, pero ninguno está disponible y tiene unidad de tarifa.`)
+    } else if (reglasResult.error || !reglasResult.data) {
+      setMensaje('El catálogo sí se cargó, pero faltan las reglas de precios personalizados en Supabase.')
+    } else {
+      setMensaje('')
+    }
     setCargando(false)
   }
 
   async function guardarPorcentaje(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!reglasDisponibles) {
-      setMensaje('Las reglas de precios aún no están preparadas en Supabase de pruebas.')
+      setMensaje('Las reglas de precios personalizados aún no están preparadas en Supabase.')
       return
     }
     const valor = Number(porcentaje.replace(',', '.'))
@@ -141,7 +144,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
   async function guardarPrecio(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!reglasDisponibles) {
-      setMensaje('Las reglas de precios aún no están preparadas en Supabase de pruebas.')
+      setMensaje('Las reglas de precios personalizados aún no están preparadas en Supabase.')
       return
     }
     const producto = productos.find(item => item.id === productoId)
