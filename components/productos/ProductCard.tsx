@@ -3,9 +3,7 @@
 import { useState } from 'react'
 
 import { useCartStore } from '@/store/cartStore'
-
-const imagenPlaceholder =
-  'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1200'
+import ProductImage from './ProductImage'
 
 interface Props {
   producto: any
@@ -40,8 +38,8 @@ export default function ProductCard({
 
       <div className="h-44 relative">
 
-        <img
-          src={imagenPlaceholder}
+        <ProductImage
+          producto={producto}
           className="
             w-full
             h-full

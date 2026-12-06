@@ -3,6 +3,7 @@
 import { useState } from 'react'
 
 import { useCartStore } from '@/store/cartStore'
+import ProductImage from './ProductImage'
 
 interface Props {
   producto: any
@@ -61,17 +62,10 @@ export default function ProductHorizontalCard({
         "
       >
 
-        <img
-  src={
-    producto.imagen_url
-    || 'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1200'
-  }
-  className="
-    w-full
-    h-full
-    object-cover
-  "
-/>
+        <ProductImage
+          producto={producto}
+          className="w-full h-full object-cover"
+        />
 
         <div
           className="
