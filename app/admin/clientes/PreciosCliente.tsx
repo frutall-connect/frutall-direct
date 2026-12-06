@@ -55,6 +55,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
   const [desdePorcentaje, setDesdePorcentaje] = useState(fechaHoy())
   const [hastaPorcentaje, setHastaPorcentaje] = useState('')
   const [productoId, setProductoId] = useState('')
+  const [unidadPrecio, setUnidadPrecio] = useState('')
   const [precio, setPrecio] = useState('')
   const [desdePrecio, setDesdePrecio] = useState(fechaHoy())
   const [hastaPrecio, setHastaPrecio] = useState('')
@@ -95,14 +96,11 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
       })
     }
 
-    const articulosConUnidad = articulos.filter(producto => Boolean(producto.unidad?.trim()))
     if (productosResult.error) {
       const codigo = productosResult.error.code || 'sin código'
       setMensaje(`Error de catálogo [${codigo}]: ${productosResult.error.message}`)
     } else if (articulos.length === 0) {
       setMensaje('La consulta al catálogo devolvió 0 artículos. Comprueba la conexión de Supabase y el acceso de lectura a productos.')
-    } else if (articulosConUnidad.length === 0) {
-      setMensaje(`Se cargaron ${articulos.length} artículos, pero ninguno tiene unidad de tarifa.`)
     } else if (reglasResult.error || !reglasResult.data) {
       setMensaje('El catálogo sí se cargó, pero faltan las reglas de precios personalizados en Supabase.')
     } else {
@@ -149,8 +147,8 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
     }
     const producto = productos.find(item => item.id === productoId)
     const valor = Number(precio.replace(',', '.'))
-    if (!producto || !Number.isFinite(valor) || valor < 0.01 || !desdePrecio) {
-      setMensaje('Selecciona un artículo e indica un precio válido y su fecha de inicio.')
+    if (!producto || !unidadPrecio.trim() || !Number.isFinite(valor) || valor < 0.01 || !desdePrecio) {
+      setMensaje('Selecciona un artículo, indica su unidad de tarifa y un precio válido.')
       return
     }
     setGuardando(true)
@@ -159,7 +157,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
       p_cliente_id: clienteId,
       p_producto_id: producto.id,
       p_precio: valor,
-      p_unidad: producto.unidad || '',
+      p_unidad: unidadPrecio.trim(),
       p_valido_desde: desdePrecio,
       p_valido_hasta: hastaPrecio || null
     })
@@ -168,6 +166,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
       setMensaje('No se pudo guardar. Comprueba que la unidad coincide y que no hay otro precio activo en ese periodo.')
     } else {
       setPrecio('')
+      setUnidadPrecio('')
       await cargar()
       setMensaje('Precio exacto guardado. Este precio prevalece sobre el porcentaje mientras esté vigente.')
     }
@@ -241,23 +240,22 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
 
           <form onSubmit={guardarPrecio} className="rounded-2xl bg-white p-4 space-y-3">
             <h4 className="font-semibold">Precio exacto por artículo</h4>
-            <p className="text-xs text-gray-600">El precio se aplica al artículo y a su unidad de tarifa actual.</p>
+            <p className="text-xs text-gray-600">Indica la unidad de tarifa de este artículo (por ejemplo, kg, caja o unidad).</p>
             <label className="block text-sm">Artículo
               <select aria-label="Artículo para precio exacto" required value={productoId} onChange={event => setProductoId(event.target.value)}
                 className="mt-1 block w-full rounded-xl border p-3" disabled={guardando}>
                 <option value="">Selecciona un artículo…</option>
-                {productos.filter(item => Boolean(item.unidad?.trim())).map(producto => (
-                  <option key={producto.id} value={producto.id}>{producto.nombre} · {producto.unidad || 'unidad'}</option>
+                {productos.map(producto => (
+                  <option key={producto.id} value={producto.id}>{producto.nombre}</option>
                 ))}
               </select>
             </label>
-            {productoId && (() => {
-              const seleccionado = productos.find(item => item.id === productoId)
-              return seleccionado ? <p className="text-sm text-gray-600">
-                Tarifa actual: {dinero(Number(seleccionado.precio))}/{seleccionado.unidad}
-              </p> : null
-            })()}
-            <label className="block text-sm">Precio acordado (€ por {productos.find(item => item.id === productoId)?.unidad || 'unidad'})
+            <label className="block text-sm">Unidad de tarifa
+              <input aria-label="Unidad de tarifa del precio exacto" type="text" required maxLength={40}
+                value={unidadPrecio} onChange={event => setUnidadPrecio(event.target.value)}
+                placeholder="Ej.: kg, caja, unidad" className="mt-1 block w-full rounded-xl border p-3" disabled={guardando} />
+            </label>
+            <label className="block text-sm">Precio acordado (€ por {unidadPrecio.trim() || 'unidad'})
               <input aria-label="Precio exacto en euros" type="number" step="0.01" min="0.01" required value={precio}
                 onChange={event => setPrecio(event.target.value)} placeholder="Ej.: 3,82" className="mt-1 block w-full rounded-xl border p-3" disabled={guardando} />
             </label>
@@ -271,7 +269,7 @@ export default function PreciosCliente({ clienteId }: { clienteId: string }) {
                   onChange={event => setHastaPrecio(event.target.value)} className="mt-1 block w-full rounded-xl border p-3" disabled={guardando} />
               </label>
             </div>
-            <button type="submit" disabled={guardando || !reglasDisponibles || !productos.some(item => Boolean(item.unidad?.trim()))} className="rounded-xl bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={guardando || !reglasDisponibles || productos.length === 0} className="rounded-xl bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
               Guardar precio exacto
             </button>
           </form>
