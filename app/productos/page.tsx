@@ -38,6 +38,9 @@ function ProductosContenido() {
   const [productos, setProductos] =
     useState<any[]>([])
 
+  const [categoriasTienda, setCategoriasTienda] =
+    useState<any[]>([])
+
   const [busqueda, setBusqueda] =
     useState('')
 
@@ -65,6 +68,13 @@ const busquedaUrl =
 }, [busquedaUrl])
 
   async function cargarProductos() {
+
+    const { data: categorias } = await supabase
+      .from('categorias')
+      .select('id, nombre, icono')
+      .order('nombre')
+
+    if (categorias) setCategoriasTienda(categorias)
 
     const { data, error } =
       await supabase
@@ -105,6 +115,36 @@ const busquedaUrl =
     }
 
   }
+
+  const categoriasOrdenadas = useMemo(() => {
+    const prioridad = [
+      'Frutas',
+      'Verduras',
+      'Tubérculos',
+      'Tropicales y exóticas',
+      'Setas',
+      'Frutos secos',
+      'Temporada'
+    ]
+    const iconos: Record<string, string> = {
+      'Frutas': '🍎',
+      'Verduras': '🥦',
+      'Tubérculos': '🥔',
+      'Tropicales y exóticas': '🥭',
+      'Setas': '🍄',
+      'Frutos secos': '🌰',
+      'Temporada': '🗓️'
+    }
+    return [...categoriasTienda].sort((a, b) => {
+      const ai = prioridad.indexOf(a.nombre)
+      const bi = prioridad.indexOf(b.nombre)
+      return (ai < 0 ? prioridad.length : ai) - (bi < 0 ? prioridad.length : bi)
+        || a.nombre.localeCompare(b.nombre, 'es')
+    }).map(categoria => ({
+      ...categoria,
+      icono: categoria.icono || iconos[categoria.nombre] || '🧺'
+    }))
+  }, [categoriasTienda])
 
   const productosFiltrados = useMemo(() => {
 
@@ -267,72 +307,22 @@ const busquedaUrl =
 
             <Link
               href="/productos"
-              className="
-                bg-green-700
-                text-white
-                rounded-full
-                px-4
-                py-2
-                text-sm
-                font-semibold
-                whitespace-nowrap
-                inline-flex
-                items-center
-              "
+              aria-current={!categoriaActual ? 'page' : undefined}
+              className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${!categoriaActual ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
             >
               Todos
             </Link>
 
-            <Link
-              href="/productos?categoria=Frutas"
-              className="
-                bg-white
-                rounded-full
-                px-4
-                py-2
-                text-sm
-                font-semibold
-                whitespace-nowrap
-                inline-flex
-                items-center
-              "
-            >
-              🍎 Frutas
-            </Link>
-
-            <Link
-              href="/productos?categoria=Verduras"
-              className="
-                bg-white
-                rounded-full
-                px-4
-                py-2
-                text-sm
-                font-semibold
-                whitespace-nowrap
-                inline-flex
-                items-center
-              "
-            >
-              🥦 Verduras
-            </Link>
-
-            <Link
-              href="/productos?categoria=Tubérculos"
-              className="
-                bg-white
-                rounded-full
-                px-4
-                py-2
-                text-sm
-                font-semibold
-                whitespace-nowrap
-                inline-flex
-                items-center
-              "
-            >
-              🥔 Tubérculos
-            </Link>
+            {categoriasOrdenadas.map(categoria => (
+              <Link
+                key={categoria.id}
+                href={`/productos?categoria=${encodeURIComponent(categoria.nombre)}`}
+                aria-current={categoriaActual?.toLowerCase() === categoria.nombre.toLowerCase() ? 'page' : undefined}
+                className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${categoriaActual?.toLowerCase() === categoria.nombre.toLowerCase() ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
+              >
+                {categoria.icono} {categoria.nombre}
+              </Link>
+            ))}
 
           </div>
 
