@@ -23,6 +23,14 @@ export default function ProductHorizontalCard({
 
   const [variedad, setVariedad] = useState('Normal')
 
+  const precio = Number(producto.precio)
+  const stock = Number(producto.stock)
+  const puedeComprar = producto.disponible === true
+    && Number.isFinite(precio)
+    && precio > 0
+    && Number.isFinite(stock)
+    && stock > 0
+
   function sumar() {
     setCantidad((prev) => prev + 1)
   }
@@ -106,6 +114,22 @@ export default function ProductHorizontalCard({
               {producto.nombre}
             </h2>
 
+            {producto.imagen_credito && (
+              <p className="mt-1 text-[10px] leading-tight text-gray-500">
+                Foto: {producto.imagen_credito}{' '}
+                {producto.imagen_licencia_url && (
+                  <a href={producto.imagen_licencia_url} target="_blank" rel="noreferrer" className="underline">
+                    Licencia
+                  </a>
+                )}
+                {producto.imagen_fuente_url && (
+                  <a href={producto.imagen_fuente_url} target="_blank" rel="noreferrer" className="ml-1 underline">
+                    Fuente
+                  </a>
+                )}
+              </p>
+            )}
+
             <p
               className="
                 text-sm
@@ -113,7 +137,7 @@ export default function ProductHorizontalCard({
                 mt-1
               "
             >
-              {producto.stock} disponibles
+              {stock > 0 ? `${stock} disponibles` : 'Sin stock'}
             </p>
 
           </div>
@@ -127,12 +151,14 @@ export default function ProductHorizontalCard({
                 text-green-700
               "
             >
-              {producto.precio} €
+              {precio > 0 ? `${precio.toFixed(2)} €` : 'Precio pendiente'}
             </p>
 
-            <p className="text-xs text-gray-400">
-              / {producto.unidad}
-            </p>
+            {producto.unidad && (
+              <p className="text-xs text-gray-400">
+                / {producto.unidad}
+              </p>
+            )}
 
           </div>
 
@@ -239,6 +265,8 @@ export default function ProductHorizontalCard({
 
             onClick={() => {
 
+              if (!puedeComprar) return
+
               addItem({
 
                 ...producto,
@@ -255,16 +283,13 @@ export default function ProductHorizontalCard({
 
             }}
 
-            className="
-              bg-green-600
-              text-white
-              rounded-2xl
-              px-4
-              py-2
-              font-bold
-            "
+            disabled={!puedeComprar}
+            title={!puedeComprar ? 'Se habilitará cuando tenga precio y stock' : undefined}
+            className={`rounded-2xl px-4 py-2 font-bold ${puedeComprar
+              ? 'bg-green-600 text-white'
+              : 'cursor-not-allowed bg-gray-300 text-gray-600'}`}
           >
-            Añadir
+            {puedeComprar ? 'Añadir' : 'No disponible'}
           </button>
 
         </div>

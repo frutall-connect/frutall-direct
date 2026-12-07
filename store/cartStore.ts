@@ -48,6 +48,18 @@ export const useCartStore = create<CartStore>()(
 
         set((state) => {
 
+          if (
+            producto.disponible === false
+            || !Number.isFinite(Number(producto.precio))
+            || Number(producto.precio) <= 0
+            || (producto.stock !== undefined && (
+              !Number.isFinite(Number(producto.stock))
+              || Number(producto.stock) <= 0
+            ))
+          ) {
+            return state
+          }
+
           // MISMO PRODUCTO + MISMA VARIEDAD + MISMO ENVASE
 
           const existente = state.items.find(

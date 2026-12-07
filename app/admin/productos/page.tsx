@@ -8,6 +8,7 @@ import BottomNav from '@/components/layout/BottomNav'
 import { supabase } from '@/lib/supabaseClient'
 
 import AdminGuard from '@/components/auth/AdminGuard'
+import ProductImage from '@/components/productos/ProductImage'
 
 export default function AdminProductosPage() {
 
@@ -45,6 +46,9 @@ const [previewImagen, setPreviewImagen] =
     useState('')
 
   const [subiendo, setSubiendo] =
+    useState(false)
+
+  const [cargandoCatalogo, setCargandoCatalogo] =
     useState(false)
 
   const [nuevoProducto, setNuevoProducto] =
@@ -101,6 +105,24 @@ const [previewImagen, setPreviewImagen] =
 
     }
 
+  }
+
+  async function cargarCatalogoMaestro() {
+    if (!window.confirm('Se mostrarán en la tienda todas las bases y variedades del catálogo. Los artículos quedarán sin precio, sin stock y bloqueados para compra. ¿Continuar?')) return
+
+    setCargandoCatalogo(true)
+    const { data, error } = await supabase.rpc('frutall_admin_cargar_catalogo_visible')
+    setCargandoCatalogo(false)
+
+    if (error) {
+      console.error('No se pudo cargar el catálogo visible', error)
+      alert(`No se pudo cargar el catálogo: ${error.message}`)
+      return
+    }
+
+    const resumen = data as { insertados?: number; ya_existentes?: number; sin_imagen?: number } | null
+    alert(`Catálogo cargado. Artículos nuevos: ${resumen?.insertados ?? 0}; ya existentes: ${resumen?.ya_existentes ?? 0}; sin imagen: ${resumen?.sin_imagen ?? 0}. Todos los artículos sin precio o stock quedan bloqueados para compra.`)
+    await cargarProductos()
   }
 
   async function cargarCategorias() {
@@ -209,10 +231,10 @@ const [previewImagen, setPreviewImagen] =
       !variedadId
       ||
 
-      !nuevoProducto.precio
-      ||
-
-      !nuevoProducto.stock
+      !Number.isFinite(Number(nuevoProducto.precio))
+      || Number(nuevoProducto.precio) <= 0
+      || !Number.isFinite(Number(nuevoProducto.stock))
+      || Number(nuevoProducto.stock) <= 0
       ||
 
       !nuevoProducto.categoria_id
@@ -287,7 +309,10 @@ const [previewImagen, setPreviewImagen] =
             nuevoProducto.categoria_id,
 
           disponible:
-            nuevoProducto.activo
+            nuevoProducto.activo,
+
+          visible_catalogo:
+            true
 
         }])
 
@@ -350,8 +375,26 @@ const [previewImagen, setPreviewImagen] =
 
       cargarProductos()
 
+    } else {
+
+      console.error('No se pudo actualizar el artículo', error)
+      alert(`No se pudo guardar el cambio: ${error.message}`)
+
     }
 
+  }
+
+  async function cambiarDisponibilidad(producto: any) {
+    const nuevoEstado = producto.disponible !== true
+    if (nuevoEstado && (
+      Number(producto.precio) <= 0
+      || Number(producto.stock) <= 0
+      || !producto.unidad
+    )) {
+      alert('Para habilitar la compra, completa un precio positivo, stock positivo y unidad de venta.')
+      return
+    }
+    await actualizarProducto(producto.id, 'disponible', nuevoEstado)
   }
 
   async function subirImagen(
@@ -491,6 +534,15 @@ const [previewImagen, setPreviewImagen] =
             >
               Gestión del catálogo
             </p>
+
+            <button
+              type="button"
+              onClick={cargarCatalogoMaestro}
+              disabled={cargandoCatalogo}
+              className="mt-3 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:cursor-wait disabled:opacity-60"
+            >
+              {cargandoCatalogo ? 'Cargando catálogo…' : 'Mostrar catálogo completo'}
+            </button>
 
           </div>
 
@@ -917,17 +969,9 @@ const [previewImagen, setPreviewImagen] =
                       "
                     >
 
-                      <img
-                        src={
-                          producto.imagen_url
-                          ||
-                          'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1200'
-                        }
-                        className="
-                          w-full
-                          h-full
-                          object-cover
-                        "
+                      <ProductImage
+                        producto={producto}
+                        className="w-full h-full object-cover"
                       />
 
                     </div>
@@ -973,6 +1017,51 @@ const [previewImagen, setPreviewImagen] =
 
                     </div>
 
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <label className="text-xs font-semibold text-gray-600">
+                      Precio (€)
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        defaultValue={Number(producto.precio) > 0 ? producto.precio : ''}
+                        onBlur={event => actualizarProducto(producto.id, 'precio', Number(event.currentTarget.value) || 0)}
+                        className="mt-1 w-full rounded-xl border px-3 py-2 text-sm text-gray-900"
+                      />
+                    </label>
+                    <label className="text-xs font-semibold text-gray-600">
+                      Stock
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        defaultValue={producto.stock ?? 0}
+                        onBlur={event => actualizarProducto(producto.id, 'stock', Number(event.currentTarget.value) || 0)}
+                        className="mt-1 w-full rounded-xl border px-3 py-2 text-sm text-gray-900"
+                      />
+                    </label>
+                    <label className="text-xs font-semibold text-gray-600">
+                      Unidad de venta
+                      <select
+                        defaultValue={producto.unidad || ''}
+                        onChange={event => actualizarProducto(producto.id, 'unidad', event.currentTarget.value || null)}
+                        className="mt-1 w-full rounded-xl border bg-white px-3 py-2 text-sm text-gray-900"
+                      >
+                        <option value="">Pendiente</option>
+                        <option value="kg">kg</option>
+                        <option value="unidad">unidad</option>
+                        <option value="caja">caja</option>
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => cambiarDisponibilidad(producto)}
+                      className={`self-end rounded-xl px-3 py-2 text-sm font-bold text-white ${producto.disponible ? 'bg-gray-600' : 'bg-emerald-700'}`}
+                    >
+                      {producto.disponible ? 'Bloquear compra' : 'Habilitar compra'}
+                    </button>
                   </div>
 
                 </div>

@@ -80,7 +80,7 @@ const busquedaUrl =
           )
         `)
 
-        .eq('disponible', true)
+        .eq('visible_catalogo', true)
 
     if (!error && data) {
       const { data: preciosCliente, error: errorPrecios } = await supabase.rpc('frutall_mis_precios')
