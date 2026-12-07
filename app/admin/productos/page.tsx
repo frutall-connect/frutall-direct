@@ -233,6 +233,16 @@ const [previewImagen, setPreviewImagen] =
         (v) => v.id === variedadId
       )
 
+    const productoBaseSeleccionado =
+      productosBase.find(
+        (producto) => producto.id === productoBaseId
+      )
+
+    const categoriaSeleccionada =
+      categorias.find(
+        (categoria) => categoria.id === nuevoProducto.categoria_id
+      )
+
     const { error } =
       await supabase
 
@@ -241,7 +251,18 @@ const [previewImagen, setPreviewImagen] =
         .insert([{
 
           nombre:
-            variedadSeleccionada?.nombre || '',
+            [productoBaseSeleccionado?.nombre, variedadSeleccionada?.nombre]
+              .filter(Boolean)
+              .join(' '),
+
+          producto_base_id:
+            productoBaseId,
+
+          variedad_id:
+            variedadId,
+
+          categoria:
+            categoriaSeleccionada?.nombre || null,
 
           imagen_url:
             variedadSeleccionada?.imagen_url || '',
@@ -265,7 +286,7 @@ const [previewImagen, setPreviewImagen] =
           categoria_id:
             nuevoProducto.categoria_id,
 
-          activo:
+          disponible:
             nuevoProducto.activo
 
         }])
