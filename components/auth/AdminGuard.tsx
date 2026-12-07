@@ -56,40 +56,22 @@ export default function AdminGuard({
 
       }
 
-      const {
-        data,
-        error
-      } = await supabase
+      // This SECURITY DEFINER RPC checks the authenticated user's own role,
+      // so the guard does not depend on direct SELECT access to perfiles.
+      const { data: rol, error } = await supabase.rpc('frutall_rol_comercial')
 
-        .from('perfiles')
+      if (error) {
+        console.error('No se pudo verificar el rol del usuario', error)
+        alert('No se pudo comprobar tu rol. Revisa la función de permisos en Supabase.')
+        window.location.href = '/'
+        return
+      }
 
-        .select('*')
+      const rolNormalizado = typeof rol === 'string'
+        ? rol.trim().toLowerCase()
+        : ''
 
-        .eq('id', usuario.id)
-
-        .maybeSingle()
-
-      console.log(
-        'PERFIL:',
-        data
-      )
-
-      console.log(
-        'ERROR:',
-        error
-      )
-
-      if (
-
-        data?.rol
-
-        &&
-
-        allow.includes(
-          data.rol
-        )
-
-      ) {
+      if (rolNormalizado && allow.map(role => role.toLowerCase()).includes(rolNormalizado)) {
 
         setPermitido(true)
 
