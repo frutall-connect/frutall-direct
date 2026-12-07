@@ -50,7 +50,7 @@ export default function AdminPage() {
 
   return (
 
-    <AdminGuard allow={['admin']}>
+    <AdminGuard allow={['admin', 'superadmin']}>
 
       <main
       className="

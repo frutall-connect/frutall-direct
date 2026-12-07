@@ -426,7 +426,7 @@ const [previewImagen, setPreviewImagen] =
 
   return (
 
-    <AdminGuard allow={['admin']}>
+    <AdminGuard allow={['admin', 'superadmin']}>
 
       <MobileLayout>
 

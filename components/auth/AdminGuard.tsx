@@ -10,7 +10,7 @@ export default function AdminGuard({
 
   children,
 
-  allow = ['admin']
+  allow = ['admin', 'superadmin']
 
 }: {
 

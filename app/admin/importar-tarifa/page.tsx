@@ -397,7 +397,7 @@ const productosBaseConPrioridad = (productosBase || []).map(
     })
 
   return (
-    <AdminGuard allow={['admin']}>
+    <AdminGuard allow={['admin', 'superadmin']}>
       <main
         className="
           min-h-screen
