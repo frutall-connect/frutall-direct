@@ -65,6 +65,9 @@ function ProductosContenido() {
   const [cargando, setCargando] = useState(true)
   const [errorCatalogo, setErrorCatalogo] = useState('')
   const [sinonimosCatalogo, setSinonimosCatalogo] = useState<SinonimoCatalogo[]>([])
+  const [usuarioFavoritosId, setUsuarioFavoritosId] = useState<string | null>(null)
+  const [idsFavoritos, setIdsFavoritos] = useState<Set<string>>(() => new Set())
+  const [mostrarSoloFavoritos, setMostrarSoloFavoritos] = useState(false)
 
   const searchParams =
     useSearchParams()
@@ -110,6 +113,39 @@ const busquedaUrl =
     void cargarSinonimos()
     return () => { vigente = false }
   }, [])
+
+  useEffect(() => {
+    let vigente = true
+    async function cargarFavoritos() {
+      const { data } = await supabase.auth.getUser()
+      if (!vigente || !data.user?.id) return
+      const usuarioId = data.user.id
+      setUsuarioFavoritosId(usuarioId)
+      try {
+        const guardados: unknown = JSON.parse(localStorage.getItem(`frutall-favoritos:${usuarioId}`) || '[]')
+        if (vigente && Array.isArray(guardados)) {
+          setIdsFavoritos(new Set(guardados.filter((id): id is string => typeof id === 'string')))
+        }
+      } catch (error) {
+        console.error('No se pudieron cargar los favoritos del dispositivo', error)
+      }
+    }
+    void cargarFavoritos()
+    return () => { vigente = false }
+  }, [])
+
+  function alternarFavorito(productoId: string) {
+    if (!usuarioFavoritosId) return
+    const siguientes = new Set(idsFavoritos)
+    if (siguientes.has(productoId)) siguientes.delete(productoId)
+    else siguientes.add(productoId)
+    setIdsFavoritos(siguientes)
+    try {
+      localStorage.setItem(`frutall-favoritos:${usuarioFavoritosId}`, JSON.stringify([...siguientes]))
+    } catch (error) {
+      console.error('No se pudieron guardar los favoritos en este dispositivo', error)
+    }
+  }
 
   async function cargarProductos() {
     setCargando(true)
@@ -271,9 +307,12 @@ const busquedaUrl =
 
           : true
 
+      const coincideFavorito = !mostrarSoloFavoritos || idsFavoritos.has(producto.id)
+
       return (
         coincideBusqueda &&
-        coincideCategoria
+        coincideCategoria &&
+        coincideFavorito
       )
 
     })
@@ -282,7 +321,9 @@ const busquedaUrl =
     productos,
     busqueda,
     categoriaActual,
-    sinonimosCatalogo
+    sinonimosCatalogo,
+    mostrarSoloFavoritos,
+    idsFavoritos
   ])
 
   const productosFiltradosOrdenados = useMemo(() => [...productosFiltrados].sort((a, b) => {
@@ -429,16 +470,30 @@ const busquedaUrl =
 
             <Link
               href="/productos"
+              onClick={() => setMostrarSoloFavoritos(false)}
               aria-current={!categoriaActual ? 'page' : undefined}
               className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${!categoriaActual ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
             >
               Todos
             </Link>
 
+            {usuarioFavoritosId && (
+              <button
+                type="button"
+                aria-pressed={mostrarSoloFavoritos}
+                title="La lista de favoritos se guarda en este dispositivo."
+                onClick={() => setMostrarSoloFavoritos(true)}
+                className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap ${mostrarSoloFavoritos ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
+              >
+                ★ Favoritos{idsFavoritos.size > 0 ? ` (${idsFavoritos.size})` : ''}
+              </button>
+            )}
+
             {categoriasOrdenadas.map(categoria => (
               <Link
                 key={categoria.id}
                 href={`/productos?categoria=${encodeURIComponent(categoria.nombre)}`}
+                onClick={() => setMostrarSoloFavoritos(false)}
                 aria-current={categoriaActual && normalizarTextoBusqueda(categoriaActual) === normalizarTextoBusqueda(categoria.nombre) ? 'page' : undefined}
                 className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${categoriaActual && normalizarTextoBusqueda(categoriaActual) === normalizarTextoBusqueda(categoria.nombre) ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
               >
@@ -474,6 +529,8 @@ const busquedaUrl =
             <p className="rounded-2xl bg-gray-50 p-5 text-center text-gray-600">
               {productos.length === 0
                 ? 'Todavía no hay productos visibles en el catálogo.'
+                : mostrarSoloFavoritos
+                  ? 'No tienes productos favoritos que coincidan con esta búsqueda.'
                 : 'No encontramos productos con esa búsqueda o categoría.'}
             </p>
           )}
@@ -484,7 +541,7 @@ const busquedaUrl =
                 Productos de temporada
               </h2>
               {productosTemporada.map(producto => (
-                <ProductHorizontalCard key={producto.id} producto={producto} />
+                <ProductHorizontalCard key={producto.id} producto={producto} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
               ))}
             </section>
           )}
@@ -493,7 +550,7 @@ const busquedaUrl =
             <h2 className="pt-3 text-xl font-black text-gray-900">Otros productos disponibles</h2>
           )}
           {productosRestoCatalogo.filter(sePuedeComprar).map(producto => (
-            <ProductHorizontalCard key={producto.id} producto={producto} />
+            <ProductHorizontalCard key={producto.id} producto={producto} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
           ))}
 
           {productosRestoCatalogo.some(producto => !sePuedeComprar(producto)) && (
@@ -502,7 +559,7 @@ const busquedaUrl =
                 Resto del catálogo · precio o stock pendiente
               </h2>
               {productosRestoCatalogo.filter(producto => !sePuedeComprar(producto)).map(producto => (
-                <ProductHorizontalCard key={producto.id} producto={producto} />
+                <ProductHorizontalCard key={producto.id} producto={producto} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
               ))}
             </section>
           )}

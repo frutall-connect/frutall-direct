@@ -7,10 +7,14 @@ import ProductImage from './ProductImage'
 
 interface Props {
   producto: any
+  favorito?: boolean
+  onAlternarFavorito?: (productoId: string) => void
 }
 
 export default function ProductHorizontalCard({
-  producto
+  producto,
+  favorito = false,
+  onAlternarFavorito
 }: Props) {
 
   const addItem = useCartStore(
@@ -105,18 +109,24 @@ export default function ProductHorizontalCard({
 
         <div className="flex justify-between">
 
-          <div>
+          <div className="min-w-0 flex-1">
 
-            <h2
-              className="
-                text-lg
-                font-black
-                text-gray-800
-                leading-tight
-              "
-            >
-              {producto.nombre}
-            </h2>
+            <div className="flex items-start gap-2">
+              <h2 className="min-w-0 flex-1 text-lg font-black leading-tight text-gray-800">
+                {producto.nombre}
+              </h2>
+              {onAlternarFavorito && (
+                <button
+                  type="button"
+                  aria-label={favorito ? `Quitar ${producto.nombre} de favoritos` : `Añadir ${producto.nombre} a favoritos`}
+                  aria-pressed={favorito}
+                  onClick={() => onAlternarFavorito(producto.id)}
+                  className="-mt-1 rounded-full px-2 py-1 text-xl leading-none text-amber-600 hover:bg-amber-50"
+                >
+                  {favorito ? '★' : '☆'}
+                </button>
+              )}
+            </div>
 
             <div className="mt-1 flex flex-wrap gap-1">
               {producto.es_de_temporada === true && (
