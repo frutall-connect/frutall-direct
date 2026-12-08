@@ -16,11 +16,23 @@ import {
 
 export default function PedidosPage() {
 
+  type CambioEstado = {
+    estado_anterior: string | null
+    estado_nuevo: string | null
+    responsable_id: string | null
+    responsable: string | null
+    creado_en: string
+  }
+
   const [pedidos, setPedidos] =
     useState<any[]>([])
   const [esCliente, setEsCliente] = useState(false)
   const [pedidoRepitiendo, setPedidoRepitiendo] = useState<string | null>(null)
   const [resultadoRepeticion, setResultadoRepeticion] = useState<{ pedidoId: string; texto: string } | null>(null)
+  const [seguimientoAbierto, setSeguimientoAbierto] = useState<string | null>(null)
+  const [historialEstados, setHistorialEstados] = useState<Record<string, CambioEstado[]>>({})
+  const [cargandoHistorial, setCargandoHistorial] = useState<string | null>(null)
+  const [errorHistorial, setErrorHistorial] = useState<Record<string, string>>({})
   const addItem = useCartStore(state => state.addItem)
 
   useEffect(() => {
@@ -169,6 +181,36 @@ export default function PedidosPage() {
     } finally {
       setPedidoRepitiendo(null)
     }
+  }
+
+  async function verSeguimiento(pedidoId: string) {
+    if (seguimientoAbierto === pedidoId) {
+      setSeguimientoAbierto(null)
+      return
+    }
+    setSeguimientoAbierto(pedidoId)
+    if (historialEstados[pedidoId] || cargandoHistorial === pedidoId) return
+    setCargandoHistorial(pedidoId)
+    setErrorHistorial(actual => ({ ...actual, [pedidoId]: '' }))
+    const { data, error } = await supabase.rpc('frutall_historial_pedido', { p_pedido_id: pedidoId })
+    if (error || !Array.isArray(data)) {
+      console.error('No se pudo consultar el historial del pedido', error)
+      setErrorHistorial(actual => ({ ...actual, [pedidoId]: 'No se pudo cargar el seguimiento del pedido.' }))
+    } else {
+      setHistorialEstados(actual => ({ ...actual, [pedidoId]: data as CambioEstado[] }))
+    }
+    setCargandoHistorial(null)
+  }
+
+  function etiquetaEstado(estado: string | null | undefined) {
+    const etiquetas: Record<string, string> = {
+      pendiente: 'Pedido recibido',
+      preparando: 'En preparación',
+      enviado: 'En reparto',
+      entregado: 'Entregado',
+      cancelado: 'Cancelado'
+    }
+    return estado ? etiquetas[estado] || estado : 'Estado actualizado'
   }
 
   function escucharCambios() {
@@ -530,6 +572,51 @@ export default function PedidosPage() {
                   Descargar albarán
 
                 </button>
+
+                {esCliente && (
+                  <>
+                    <button
+                      type="button"
+                      aria-expanded={seguimientoAbierto === String(pedido.id)}
+                      onClick={() => void verSeguimiento(String(pedido.id))}
+                      className="w-full mt-3 rounded-2xl border border-gray-300 py-3 font-bold text-gray-800"
+                    >
+                      {seguimientoAbierto === String(pedido.id)
+                        ? 'Ocultar seguimiento'
+                        : 'Ver seguimiento del pedido'}
+                    </button>
+                    {seguimientoAbierto === String(pedido.id) && (
+                      <div className="mt-3 rounded-2xl bg-white p-4">
+                        {cargandoHistorial === String(pedido.id) && (
+                          <p className="text-sm text-gray-600">Cargando seguimiento…</p>
+                        )}
+                        {errorHistorial[String(pedido.id)] && (
+                          <p role="alert" className="text-sm text-red-700">{errorHistorial[String(pedido.id)]}</p>
+                        )}
+                        {!cargandoHistorial && !errorHistorial[String(pedido.id)] && historialEstados[String(pedido.id)] && (
+                          <ol className="space-y-3 border-l-2 border-green-200 pl-4">
+                            <li className="relative text-sm">
+                              <span className="absolute -left-[1.34rem] top-1 h-2.5 w-2.5 rounded-full bg-green-700" />
+                              <p className="font-bold">Pedido recibido</p>
+                              <p className="text-gray-500">{new Date(pedido.created_at).toLocaleString('es-ES')}</p>
+                            </li>
+                            {historialEstados[String(pedido.id)].map((cambio, indice) => (
+                              <li key={`${cambio.creado_en}-${indice}`} className="relative text-sm">
+                                <span className="absolute -left-[1.34rem] top-1 h-2.5 w-2.5 rounded-full bg-green-700" />
+                                <p className="font-bold">{etiquetaEstado(cambio.estado_nuevo)}</p>
+                                <p className="text-gray-500">{new Date(cambio.creado_en).toLocaleString('es-ES')}</p>
+                                {cambio.responsable && <p className="text-gray-500">{cambio.responsable}</p>}
+                              </li>
+                            ))}
+                            {historialEstados[String(pedido.id)].length === 0 && pedido.estado !== 'pendiente' && (
+                              <li className="text-sm text-gray-600">Estado actual: {etiquetaEstado(pedido.estado)}. Los cambios anteriores a la activación del seguimiento pueden no figurar.</li>
+                            )}
+                          </ol>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
 
                 {esCliente && pedido.estado === 'entregado' && (
                   <button
