@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 
-import Link from 'next/link'
-
 import MobileLayout from '@/components/layout/MobileLayout'
 import BottomNav from '@/components/layout/BottomNav'
 
@@ -24,6 +22,14 @@ const camposComerciales: { nombre: keyof DatosComerciales; etiqueta: string }[] 
   { nombre: 'direccion', etiqueta: 'Dirección' },
   { nombre: 'cif', etiqueta: 'NIF/CIF' }
 ]
+
+type PermisosPedido = {
+  autorizado: boolean
+  tarjeta: boolean
+  contra_entrega: boolean
+  aplazado: boolean
+  predeterminado: 'tarjeta' | 'contra_entrega' | 'aplazado' | null
+}
 
 function subscribeToLocation(callback: () => void) {
   window.addEventListener('popstate', callback)
@@ -50,6 +56,10 @@ export default function CuentaPage() {
   const [errorPerfil, setErrorPerfil] = useState('')
   const [exito, setExito] = useState('')
   const [conflicto, setConflicto] = useState(false)
+  const [permisosPedido, setPermisosPedido] = useState<PermisosPedido | null>(null)
+  const [errorPermisos, setErrorPermisos] = useState('')
+  const [estadoClave, setEstadoClave] = useState('')
+  const [solicitandoClave, setSolicitandoClave] = useState(false)
   const sugerencia = datosDelRegistro(usuario?.user_metadata)
   const avisoPedido = useSyncExternalStore(
     subscribeToLocation,
@@ -79,6 +89,19 @@ export default function CuentaPage() {
       setPerfilExiste(perfil !== null)
       setRol(perfil?.rol || 'cliente')
       setDatos(perfil?.datos || datosComercialesVacios)
+      if ((perfil?.rol || 'cliente') === 'cliente') {
+        const { data: permisos, error: errorModalidades } = await supabase.rpc('frutall_mis_modalidades')
+        if (errorModalidades || !permisos || typeof permisos.autorizado !== 'boolean') {
+          setPermisosPedido(null)
+          setErrorPermisos('No se pudieron consultar tus permisos para hacer pedidos.')
+        } else {
+          setPermisosPedido(permisos as PermisosPedido)
+          setErrorPermisos('')
+        }
+      } else {
+        setPermisosPedido(null)
+        setErrorPermisos('')
+      }
     } catch (error) {
       console.error('Error al consultar el perfil:', error)
       setErrorPerfil('No se pudieron cargar tus datos. Comprueba tu sesión e inténtalo de nuevo.')
@@ -132,6 +155,28 @@ export default function CuentaPage() {
     window.location.href = '/login'
 
   }
+
+  async function solicitarCambioClave() {
+    if (!usuario?.email || solicitandoClave) return
+    setSolicitandoClave(true)
+    setEstadoClave('')
+    const { error } = await supabase.auth.resetPasswordForEmail(usuario.email, {
+      redirectTo: `${window.location.origin}/reset-password`
+    })
+    setSolicitandoClave(false)
+    setEstadoClave(error
+      ? 'No se pudo enviar el enlace. Inténtalo más tarde.'
+      : 'Te hemos enviado un enlace para cambiar la contraseña. Revisa también el correo no deseado.')
+  }
+
+  const nombreRol: Record<string, string> = {
+    cliente: 'Cliente',
+    admin: 'Administrador',
+    superadmin: 'Superadministrador',
+    almacen: 'Almacén'
+  }
+
+  const tarjetaDisponible = process.env.NEXT_PUBLIC_FRUTALL_TARJETA_HABILITADA === 'true'
 
   return (
 
@@ -224,20 +269,32 @@ export default function CuentaPage() {
                 text-sm
                 font-bold
 
-                ${
-                  rol === 'admin'
-
-                    ? 'bg-green-100 text-green-700'
-
-                    : 'bg-gray-100 text-gray-700'
-                }
+                ${rol === 'admin' || rol === 'superadmin'
+                  ? 'bg-green-100 text-green-700'
+                  : rol === 'almacen' ? 'bg-purple-100 text-purple-700' : 'bg-gray-100 text-gray-700'}
               `}
             >
-              {rol}
+              {nombreRol[rol] || rol}
             </div>
 
           </div>
 
+        </div>
+
+        <div className="px-4 pb-4">
+          <section className="rounded-3xl bg-white p-5 shadow-lg">
+            <h2 className="text-xl font-black">Seguridad de la cuenta</h2>
+            <p className="mt-1 break-all text-sm text-gray-600">{usuario?.email}</p>
+            <button
+              type="button"
+              onClick={() => void solicitarCambioClave()}
+              disabled={solicitandoClave || !usuario?.email}
+              className="mt-4 rounded-xl bg-gray-100 px-4 py-3 text-sm font-bold text-gray-900 disabled:opacity-50"
+            >
+              {solicitandoClave ? 'Enviando enlace…' : 'Cambiar contraseña por email'}
+            </button>
+            {estadoClave && <p role="status" className="mt-3 text-sm text-gray-700">{estadoClave}</p>}
+          </section>
         </div>
 
         {rol === 'cliente' && (
@@ -315,197 +372,36 @@ export default function CuentaPage() {
           </div>
         )}
 
-        {/* ACCESS PANELS */}
-
-        {rol === 'admin' && (
-
-          <div className="px-4 space-y-4">
-
-            <Link href="/admin">
-
-              <div
-                className="
-                  bg-black
-                  text-white
-                  rounded-3xl
-                  p-5
-                  shadow-lg
-                "
-              >
-
-                <h2
-                  className="
-                    text-2xl
-                    font-black
-                  "
-                >
-                  Panel de administración
-                </h2>
-
-                <p
-                  className="
-                    text-sm
-                    opacity-70
-                    mt-1
-                  "
-                >
-                  Gestión completa de FrutALL
-                </p>
-
-              </div>
-
-            </Link>
-
-            <Link href="/admin/dashboard">
-
-              <div
-                className="
-                  bg-black
-                  text-white
-                  rounded-3xl
-                  p-5
-                  shadow-lg
-                "
-              >
-
-                <h2
-                  className="
-                    text-2xl
-                    font-black
-                  "
-                >
-                  Dashboard
-                </h2>
-
-                <p
-                  className="
-                    text-sm
-                    opacity-70
-                    mt-1
-                  "
-                >
-                  KPIs y métricas
-                </p>
-
-              </div>
-
-            </Link>
-
-            <Link href="/admin/productos">
-
-              <div
-                className="
-                  bg-green-700
-                  text-white
-                  rounded-3xl
-                  p-5
-                  shadow-lg
-                "
-              >
-
-                <h2
-                  className="
-                    text-2xl
-                    font-black
-                  "
-                >
-                  Productos
-                </h2>
-
-                <p
-                  className="
-                    text-sm
-                    opacity-80
-                    mt-1
-                  "
-                >
-                  Gestión catálogo
-                </p>
-
-              </div>
-
-            </Link>
-
-            <Link href="/almacen">
-
-              <div
-                className="
-                  bg-purple-700
-                  text-white
-                  rounded-3xl
-                  p-5
-                  shadow-lg
-                "
-              >
-
-                <h2
-                  className="
-                    text-2xl
-                    font-black
-                  "
-                >
-                  Almacén
-                </h2>
-
-                <p
-                  className="
-                    text-sm
-                    opacity-80
-                    mt-1
-                  "
-                >
-                  Gestión pedidos
-                </p>
-
-              </div>
-
-            </Link>
-
+        {rol === 'cliente' && (
+          <div className="px-4 pb-4">
+            <section className="rounded-3xl bg-white p-5 shadow-lg">
+              <h2 className="text-xl font-black">Permisos para pedidos</h2>
+              {errorPermisos && <p role="alert" className="mt-3 text-sm text-red-700">{errorPermisos}</p>}
+              {!errorPermisos && !permisosPedido && <p className="mt-3 text-sm text-gray-600">Consultando permisos…</p>}
+              {permisosPedido && (
+                <>
+                  <p className={`mt-3 font-bold ${permisosPedido.autorizado ? 'text-green-800' : 'text-amber-800'}`}>
+                    {permisosPedido.autorizado ? 'Cuenta autorizada para realizar pedidos' : 'Cuenta pendiente de autorización comercial'}
+                  </p>
+                  <ul className="mt-3 space-y-2 text-sm text-gray-700">
+                    <li>{permisosPedido.contra_entrega ? '✓' : '—'} Contra entrega</li>
+                    <li>{permisosPedido.aplazado ? '✓' : '—'} Pago aplazado</li>
+                    <li>{permisosPedido.tarjeta && tarjetaDisponible ? '✓ Tarjeta anticipada' : permisosPedido.tarjeta ? '— Tarjeta anticipada (temporalmente desactivada)' : '— Tarjeta anticipada'}</li>
+                  </ul>
+                  <p className="mt-3 text-sm text-gray-600">
+                    Modalidad predeterminada: {permisosPedido.predeterminado === 'contra_entrega'
+                      ? 'Contra entrega'
+                      : permisosPedido.predeterminado === 'aplazado'
+                        ? 'Pago aplazado'
+                        : permisosPedido.predeterminado === 'tarjeta'
+                          ? 'Tarjeta anticipada'
+                          : 'Ninguna'}
+                  </p>
+                  <p className="mt-2 text-xs text-gray-500">Para cambiar estos permisos, contacta con FRUTALL.</p>
+                </>
+              )}
+            </section>
           </div>
-
-        )}
-
-        {rol === 'almacen' && (
-
-          <div className="px-4">
-
-            <Link href="/almacen">
-
-              <div
-                className="
-                  bg-purple-700
-                  text-white
-                  rounded-3xl
-                  p-5
-                  shadow-lg
-                "
-              >
-
-                <h2
-                  className="
-                    text-2xl
-                    font-black
-                  "
-                >
-                  Panel de almacén
-                </h2>
-
-                <p
-                  className="
-                    text-sm
-                    opacity-80
-                    mt-1
-                  "
-                >
-                  Gestión operativa de pedidos
-                </p>
-
-              </div>
-
-            </Link>
-
-          </div>
-
         )}
 
         {/* LOGOUT */}
