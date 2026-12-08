@@ -1020,6 +1020,15 @@ const [previewImagen, setPreviewImagen] =
                   </div>
 
                   <div className="mt-4 grid grid-cols-2 gap-3">
+                    <label className="col-span-2 flex items-center gap-3 rounded-xl bg-amber-50 px-3 py-3 text-sm font-semibold text-gray-800">
+                      <input
+                        type="checkbox"
+                        checked={producto.es_de_temporada === true}
+                        onChange={event => actualizarProducto(producto.id, 'es_de_temporada', event.currentTarget.checked)}
+                        className="h-5 w-5 accent-amber-600"
+                      />
+                      Producto de temporada
+                    </label>
                     <label className="text-xs font-semibold text-gray-600">
                       Precio (€)
                       <input

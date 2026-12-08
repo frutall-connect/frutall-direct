@@ -181,6 +181,20 @@ const busquedaUrl =
     categoriaActual
   ])
 
+  const productosTemporada = useMemo(
+    () => busqueda.trim()
+      ? []
+      : productosFiltrados.filter(producto => producto.es_de_temporada === true),
+    [productosFiltrados, busqueda]
+  )
+
+  const productosRestoCatalogo = useMemo(
+    () => busqueda.trim()
+      ? productosFiltrados
+      : productosFiltrados.filter(producto => producto.es_de_temporada !== true),
+    [productosFiltrados, busqueda]
+  )
+
   const totalProductos = items.reduce(
 
     (acc, item) =>
@@ -331,16 +345,24 @@ const busquedaUrl =
         {/* PRODUCTOS */}
 
         <div className="p-4 space-y-4">
+          {productosTemporada.length > 0 && (
+            <section aria-labelledby="productos-temporada-titulo" className="space-y-4">
+              <h2 id="productos-temporada-titulo" className="text-xl font-black text-gray-900">
+                Productos de temporada
+              </h2>
+              {productosTemporada.map(producto => (
+                <ProductHorizontalCard key={producto.id} producto={producto} />
+              ))}
+            </section>
+          )}
 
-          {productosFiltrados.map((producto) => (
+          {productosTemporada.length > 0 && productosRestoCatalogo.length > 0 && (
+            <h2 className="pt-3 text-xl font-black text-gray-900">Resto del catálogo</h2>
+          )}
 
-            <ProductHorizontalCard
-              key={producto.id}
-              producto={producto}
-            />
-
+          {productosRestoCatalogo.map(producto => (
+            <ProductHorizontalCard key={producto.id} producto={producto} />
           ))}
-
         </div>
 
         {/* BARRA FLOTANTE */}
