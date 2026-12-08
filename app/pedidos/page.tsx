@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react'
 
+import Link from 'next/link'
 import MobileLayout from '@/components/layout/MobileLayout'
 
 import BottomNav from '@/components/layout/BottomNav'
 
 import { supabase } from '@/lib/supabaseClient'
+import { useCartStore } from '@/store/cartStore'
 
 import {
   generarAlbaran
@@ -16,6 +18,10 @@ export default function PedidosPage() {
 
   const [pedidos, setPedidos] =
     useState<any[]>([])
+  const [esCliente, setEsCliente] = useState(false)
+  const [pedidoRepitiendo, setPedidoRepitiendo] = useState<string | null>(null)
+  const [resultadoRepeticion, setResultadoRepeticion] = useState<{ pedidoId: string; texto: string } | null>(null)
+  const addItem = useCartStore(state => state.addItem)
 
   useEffect(() => {
 
@@ -46,6 +52,8 @@ export default function PedidosPage() {
         .eq('id', usuario.id)
 
         .single()
+
+    setEsCliente(perfil?.rol === 'cliente')
 
     // ===== QUERY =====
 
@@ -85,6 +93,82 @@ export default function PedidosPage() {
 
     }
 
+  }
+
+  async function repetirPedido(pedido: any) {
+    if (!esCliente || pedidoRepitiendo) return
+    const lineasPedido = Array.isArray(pedido.lineas_pedido) ? pedido.lineas_pedido : []
+    const cantidades = new Map<string, number>()
+    for (const linea of lineasPedido) {
+      const productoId = typeof linea.producto_id === 'string' ? linea.producto_id : ''
+      const cantidad = Number(linea.cantidad)
+      if (!productoId || !Number.isSafeInteger(cantidad) || cantidad < 1) continue
+      cantidades.set(productoId, (cantidades.get(productoId) || 0) + cantidad)
+    }
+    if (cantidades.size === 0) {
+      setResultadoRepeticion({ pedidoId: String(pedido.id), texto: 'Este pedido no tiene artículos que se puedan volver a cargar.' })
+      return
+    }
+
+    setPedidoRepitiendo(String(pedido.id))
+    setResultadoRepeticion(null)
+    try {
+      const ids = [...cantidades.keys()]
+      const [{ data: productos, error: errorProductos }, { data: precios, error: errorPrecios }] = await Promise.all([
+        supabase.from('productos').select('*').in('id', ids),
+        supabase.rpc('frutall_mis_precios')
+      ])
+      if (errorProductos || errorPrecios || !Array.isArray(productos) || !Array.isArray(precios)) {
+        setResultadoRepeticion({ pedidoId: String(pedido.id), texto: 'No se pudieron comprobar los precios y el stock actuales. Inténtalo de nuevo.' })
+        return
+      }
+
+      const productosPorId = new Map<string, any>(productos.map(producto => [producto.id, producto]))
+      const preciosPorId = new Map<string, number>()
+      for (const fila of precios as { producto_id?: unknown; precio?: unknown }[]) {
+        const precio = Number(fila.precio)
+        if (typeof fila.producto_id === 'string' && Number.isFinite(precio) && precio > 0) {
+          preciosPorId.set(fila.producto_id, precio)
+        }
+      }
+
+      let añadidos = 0
+      const omitidos: string[] = []
+      for (const [id, cantidad] of cantidades) {
+        const producto = productosPorId.get(id)
+        const precio = preciosPorId.get(id)
+        const stock = Number(producto?.stock)
+        const cantidadEnCarrito = useCartStore.getState().items
+          .filter(item => item.id === id)
+          .reduce((total, item) => total + item.cantidad, 0)
+        if (!producto || producto.disponible !== true || precio === undefined
+          || !Number.isFinite(stock) || stock < 1
+          || cantidadEnCarrito + cantidad > Math.floor(stock)) {
+          omitidos.push(producto?.nombre || id)
+          continue
+        }
+        const cantidadAntes = cantidadEnCarrito
+        addItem({ ...producto, precio, cantidad })
+        const cantidadDespués = useCartStore.getState().items
+          .filter(item => item.id === id)
+          .reduce((total, item) => total + item.cantidad, 0)
+        if (cantidadDespués === cantidadAntes + cantidad) añadidos += 1
+        else omitidos.push(producto.nombre)
+      }
+
+      if (añadidos === 0) {
+        setResultadoRepeticion({ pedidoId: String(pedido.id), texto: 'No se añadió ningún artículo: revisa el stock y los precios actuales.' })
+      } else if (omitidos.length > 0) {
+        setResultadoRepeticion({ pedidoId: String(pedido.id), texto: `Se añadieron ${añadidos} artículos al carrito. No disponibles o sin stock suficiente: ${omitidos.join(', ')}.` })
+      } else {
+        setResultadoRepeticion({ pedidoId: String(pedido.id), texto: `Se añadieron ${añadidos} artículos al carrito con los precios actuales.` })
+      }
+    } catch (error) {
+      console.error('No se pudo repetir el pedido', error)
+      setResultadoRepeticion({ pedidoId: String(pedido.id), texto: 'No se pudo volver a cargar el pedido. Inténtalo de nuevo.' })
+    } finally {
+      setPedidoRepitiendo(null)
+    }
   }
 
   function escucharCambios() {
@@ -446,6 +530,27 @@ export default function PedidosPage() {
                   Descargar albarán
 
                 </button>
+
+                {esCliente && pedido.estado === 'entregado' && (
+                  <button
+                    type="button"
+                    onClick={() => void repetirPedido(pedido)}
+                    disabled={pedidoRepitiendo !== null}
+                    className="w-full mt-3 rounded-2xl bg-green-700 py-3 font-bold text-white disabled:opacity-50"
+                  >
+                    {pedidoRepitiendo === String(pedido.id) ? 'Comprobando disponibilidad…' : 'Repetir pedido en el carrito'}
+                  </button>
+                )}
+
+                {resultadoRepeticion?.pedidoId === String(pedido.id) && pedidoRepitiendo === null && (
+                  <p role="status" className="mt-3 text-sm text-gray-700">{resultadoRepeticion.texto}</p>
+                )}
+
+                {resultadoRepeticion?.pedidoId === String(pedido.id) && pedidoRepitiendo === null && esCliente && (
+                  <Link href="/carrito" className="mt-2 inline-block font-bold text-green-800 underline">
+                    Revisar carrito
+                  </Link>
+                )}
 
               </div>
 
