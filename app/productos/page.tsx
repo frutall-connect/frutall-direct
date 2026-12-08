@@ -27,6 +27,14 @@ function sePuedeComprar(producto: any) {
     && Boolean(producto.unidad)
 }
 
+function normalizarTextoBusqueda(valor: string) {
+  return valor.normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('es')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export default function ProductosPage() {
 
   return (
@@ -47,6 +55,9 @@ function ProductosContenido() {
 
   const [busqueda, setBusqueda] =
     useState('')
+
+  const [cargando, setCargando] = useState(true)
+  const [errorCatalogo, setErrorCatalogo] = useState('')
 
   const searchParams =
     useSearchParams()
@@ -72,19 +83,19 @@ const busquedaUrl =
 }, [busquedaUrl])
 
   async function cargarProductos() {
+    setCargando(true)
+    setErrorCatalogo('')
+    try {
+      const { data: categorias, error: errorCategorias } = await supabase
+        .from('categorias')
+        .select('id, nombre, icono')
+        .order('nombre')
 
-    const { data: categorias } = await supabase
-      .from('categorias')
-      .select('id, nombre, icono')
-      .order('nombre')
+      if (errorCategorias) console.error('No se pudieron cargar las categorías', errorCategorias)
+      if (categorias) setCategoriasTienda(categorias)
 
-    if (categorias) setCategoriasTienda(categorias)
-
-    const { data, error } =
-      await supabase
-
+      const { data, error } = await supabase
         .from('productos')
-
         .select(`
           *,
           categorias (
@@ -93,10 +104,20 @@ const busquedaUrl =
             icono
           )
         `)
-
         .eq('visible_catalogo', true)
 
-    if (!error && data) {
+      if (error) {
+        console.error('No se pudo cargar el catálogo', error)
+        setProductos([])
+        setErrorCatalogo('No se pudo cargar el catálogo. Comprueba la conexión e inténtalo de nuevo.')
+        return
+      }
+
+      if (!data) {
+        setProductos([])
+        return
+      }
+
       const instante = new Date().toISOString()
       const { data: ofertasActivas } = await supabase
         .from('ofertas_home')
@@ -151,8 +172,13 @@ const busquedaUrl =
           precio_tipo: ofertaAplicada ? 'oferta' : 'tarifa'
         }
       }))
+    } catch (error) {
+      console.error('Error inesperado al cargar el catálogo', error)
+      setProductos([])
+      setErrorCatalogo('No se pudo cargar el catálogo. Comprueba la conexión e inténtalo de nuevo.')
+    } finally {
+      setCargando(false)
     }
-
   }
 
   const categoriasOrdenadas = useMemo(() => {
@@ -187,23 +213,24 @@ const busquedaUrl =
 
   const productosFiltrados = useMemo(() => {
 
+    const consulta = normalizarTextoBusqueda(busqueda)
+
     return productos.filter((producto) => {
 
-      const coincideBusqueda =
-
-        producto.nombre
-          .toLowerCase()
-          .includes(
-            busqueda.toLowerCase()
-          )
+      const contenido = [
+        producto.nombre,
+        producto.descripcion,
+        producto.categoria,
+        producto.categorias?.nombre
+      ].filter((valor): valor is string => typeof valor === 'string').join(' ')
+      const coincideBusqueda = normalizarTextoBusqueda(contenido).includes(consulta)
 
       const coincideCategoria =
 
         categoriaActual
 
-          ? producto.categorias?.nombre
-              ?.toLowerCase() ===
-            categoriaActual.toLowerCase()
+          ? normalizarTextoBusqueda(producto.categorias?.nombre || '') ===
+            normalizarTextoBusqueda(categoriaActual)
 
           : true
 
@@ -374,8 +401,8 @@ const busquedaUrl =
               <Link
                 key={categoria.id}
                 href={`/productos?categoria=${encodeURIComponent(categoria.nombre)}`}
-                aria-current={categoriaActual?.toLowerCase() === categoria.nombre.toLowerCase() ? 'page' : undefined}
-                className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${categoriaActual?.toLowerCase() === categoria.nombre.toLowerCase() ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
+                aria-current={categoriaActual && normalizarTextoBusqueda(categoriaActual) === normalizarTextoBusqueda(categoria.nombre) ? 'page' : undefined}
+                className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${categoriaActual && normalizarTextoBusqueda(categoriaActual) === normalizarTextoBusqueda(categoria.nombre) ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
               >
                 {categoria.icono} {categoria.nombre}
               </Link>
@@ -388,6 +415,31 @@ const busquedaUrl =
         {/* PRODUCTOS */}
 
         <div className="p-4 space-y-4">
+          {cargando && (
+            <p role="status" className="rounded-2xl bg-gray-50 p-5 text-center text-gray-600">
+              Cargando catálogo…
+            </p>
+          )}
+          {!cargando && errorCatalogo && (
+            <div className="rounded-2xl bg-amber-50 p-5 text-center">
+              <p role="alert" className="text-amber-900">{errorCatalogo}</p>
+              <button
+                type="button"
+                onClick={() => void cargarProductos()}
+                className="mt-3 rounded-xl bg-green-700 px-4 py-2 font-bold text-white"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+          {!cargando && !errorCatalogo && productosFiltradosOrdenados.length === 0 && (
+            <p className="rounded-2xl bg-gray-50 p-5 text-center text-gray-600">
+              {productos.length === 0
+                ? 'Todavía no hay productos visibles en el catálogo.'
+                : 'No encontramos productos con esa búsqueda o categoría.'}
+            </p>
+          )}
+          {!cargando && !errorCatalogo && productosFiltradosOrdenados.length > 0 && <>
           {productosTemporada.length > 0 && (
             <section aria-labelledby="productos-temporada-titulo" className="space-y-4">
               <h2 id="productos-temporada-titulo" className="text-xl font-black text-gray-900">
@@ -416,6 +468,7 @@ const busquedaUrl =
               ))}
             </section>
           )}
+          </>}
         </div>
 
         {/* BARRA FLOTANTE */}
