@@ -23,6 +23,13 @@ import { useCartStore } from '@/store/cartStore'
 
 import ProductHorizontalCard from '@/components/productos/ProductHorizontalCard'
 
+function sePuedeComprar(producto: any) {
+  return producto.disponible === true
+    && Number(producto.precio) > 0
+    && Number(producto.stock) >= 1
+    && Boolean(producto.unidad)
+}
+
 export default function ProductosPage() {
 
   return (
@@ -93,10 +100,36 @@ const busquedaUrl =
         .eq('visible_catalogo', true)
 
     if (!error && data) {
+      const instante = new Date().toISOString()
+      const { data: ofertasActivas } = await supabase
+        .from('ofertas_home')
+        .select('producto_id, precio_oferta, precio_referencia, inicio_at, fin_at')
+        .eq('activa', true)
+        .lte('inicio_at', instante)
+        .gt('fin_at', instante)
+        .order('inicio_at', { ascending: false })
+
+      const ofertasPorProducto = new Map<string, any>()
+      for (const oferta of ofertasActivas || []) {
+        if (!ofertasPorProducto.has(oferta.producto_id)) ofertasPorProducto.set(oferta.producto_id, oferta)
+      }
+
       const { data: preciosCliente, error: errorPrecios } = await supabase.rpc('frutall_mis_precios')
       if (errorPrecios) {
-        // El catálogo también puede consultarse sin sesión; en ese caso se muestra la tarifa.
-        setProductos(data)
+        // Sin sesión, se aplica el precio promocional público mientras siga vigente.
+        setProductos(data.map(producto => {
+          const oferta = ofertasPorProducto.get(producto.id)
+          const ofertaUtilizable = oferta && producto.disponible === true
+            && Number(producto.stock) >= 1 && Boolean(producto.unidad)
+            && Number(producto.precio) > Number(oferta.precio_oferta)
+          return {
+            ...producto,
+            precio: ofertaUtilizable ? oferta.precio_oferta : producto.precio,
+            precio_oferta: ofertaUtilizable ? oferta.precio_oferta : null,
+            precio_referencia_oferta: ofertaUtilizable ? oferta.precio_referencia : null,
+            precio_tipo: ofertaUtilizable ? 'oferta' : 'tarifa'
+          }
+        }))
         return
       }
       const precios = new Map<string, number>()
@@ -108,10 +141,19 @@ const busquedaUrl =
           }
         }
       }
-      setProductos(data.map(producto => ({
-        ...producto,
-        precio: precios.get(producto.id) ?? producto.precio
-      })))
+      setProductos(data.map(producto => {
+        const oferta = ofertasPorProducto.get(producto.id)
+        const precioAplicado = precios.get(producto.id) ?? Number(producto.precio)
+        const ofertaAplicada = oferta
+          && Math.abs(precioAplicado - Number(oferta.precio_oferta)) < 0.005
+        return {
+          ...producto,
+          precio: precioAplicado,
+          precio_oferta: ofertaAplicada ? oferta.precio_oferta : null,
+          precio_referencia_oferta: ofertaAplicada ? oferta.precio_referencia : null,
+          precio_tipo: ofertaAplicada ? 'oferta' : 'tarifa'
+        }
+      }))
     }
 
   }
@@ -181,18 +223,24 @@ const busquedaUrl =
     categoriaActual
   ])
 
+  const productosFiltradosOrdenados = useMemo(() => [...productosFiltrados].sort((a, b) => {
+    const disponibles = Number(sePuedeComprar(b)) - Number(sePuedeComprar(a))
+    return disponibles
+      || a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+  }), [productosFiltrados])
+
   const productosTemporada = useMemo(
     () => busqueda.trim()
       ? []
-      : productosFiltrados.filter(producto => producto.es_de_temporada === true),
-    [productosFiltrados, busqueda]
+      : productosFiltradosOrdenados.filter(producto => producto.es_de_temporada === true && sePuedeComprar(producto)),
+    [productosFiltradosOrdenados, busqueda]
   )
 
   const productosRestoCatalogo = useMemo(
     () => busqueda.trim()
-      ? productosFiltrados
-      : productosFiltrados.filter(producto => producto.es_de_temporada !== true),
-    [productosFiltrados, busqueda]
+      ? productosFiltradosOrdenados
+      : productosFiltradosOrdenados.filter(producto => !(producto.es_de_temporada === true && sePuedeComprar(producto))),
+    [productosFiltradosOrdenados, busqueda]
   )
 
   const totalProductos = items.reduce(
@@ -356,13 +404,23 @@ const busquedaUrl =
             </section>
           )}
 
-          {productosTemporada.length > 0 && productosRestoCatalogo.length > 0 && (
-            <h2 className="pt-3 text-xl font-black text-gray-900">Resto del catálogo</h2>
+          {productosTemporada.length > 0 && productosRestoCatalogo.some(sePuedeComprar) && (
+            <h2 className="pt-3 text-xl font-black text-gray-900">Otros productos disponibles</h2>
           )}
-
-          {productosRestoCatalogo.map(producto => (
+          {productosRestoCatalogo.filter(sePuedeComprar).map(producto => (
             <ProductHorizontalCard key={producto.id} producto={producto} />
           ))}
+
+          {productosRestoCatalogo.some(producto => !sePuedeComprar(producto)) && (
+            <section aria-labelledby="productos-pendientes-titulo" className="space-y-4 pt-3">
+              <h2 id="productos-pendientes-titulo" className="text-xl font-black text-gray-900">
+                Resto del catálogo · precio o stock pendiente
+              </h2>
+              {productosRestoCatalogo.filter(producto => !sePuedeComprar(producto)).map(producto => (
+                <ProductHorizontalCard key={producto.id} producto={producto} />
+              ))}
+            </section>
+          )}
         </div>
 
         {/* BARRA FLOTANTE */}

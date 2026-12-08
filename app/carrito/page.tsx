@@ -92,7 +92,6 @@ export default function CarritoPage() {
       }
       let cambio = false
       const actualizados = items.map(item => {
-        if (item.precio_tipo === 'oferta') return item
         const precio = precios.get(item.id)
         if (precio === undefined || precio === item.precio) return item
         cambio = true

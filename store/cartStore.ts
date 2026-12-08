@@ -48,14 +48,23 @@ export const useCartStore = create<CartStore>()(
 
         set((state) => {
 
+          const cantidadSolicitada = Number(producto.cantidad)
+          const stockDisponible = Number(producto.stock)
+          const cantidadEnCarrito = state.items
+            .filter(item => item.id === producto.id)
+            .reduce((total, item) => total + item.cantidad, 0)
+
           if (
             producto.disponible === false
             || !Number.isFinite(Number(producto.precio))
             || Number(producto.precio) <= 0
             || (producto.stock !== undefined && (
               !Number.isFinite(Number(producto.stock))
-              || Number(producto.stock) <= 0
+              || Number(producto.stock) < 1
             ))
+            || !Number.isFinite(cantidadSolicitada)
+            || cantidadSolicitada < 1
+            || (producto.stock !== undefined && cantidadEnCarrito + cantidadSolicitada > Math.floor(stockDisponible))
           ) {
             return state
           }

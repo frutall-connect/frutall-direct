@@ -16,6 +16,7 @@ export default function ProductHorizontalCard({
   const addItem = useCartStore(
     (state) => state.addItem
   )
+  const items = useCartStore(state => state.items)
 
   const [cantidad, setCantidad] = useState(1)
 
@@ -25,13 +26,20 @@ export default function ProductHorizontalCard({
 
   const precio = Number(producto.precio)
   const stock = Number(producto.stock)
+  const stockMaximo = Number.isFinite(stock) ? Math.floor(stock) : 0
+  const stockEnCarrito = items
+    .filter(item => item.id === producto.id)
+    .reduce((total, item) => total + item.cantidad, 0)
   const puedeComprar = producto.disponible === true
     && Number.isFinite(precio)
     && precio > 0
     && Number.isFinite(stock)
-    && stock > 0
+    && stockMaximo > 0
+    && Boolean(producto.unidad)
+  const puedeAñadir = puedeComprar && stockEnCarrito + cantidad <= stockMaximo
 
   function sumar() {
+    if (cantidad >= stockMaximo) return
     setCantidad((prev) => prev + 1)
   }
 
@@ -114,6 +122,17 @@ export default function ProductHorizontalCard({
               {producto.nombre}
             </h2>
 
+            <div className="mt-1 flex flex-wrap gap-1">
+              {producto.es_de_temporada === true && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Temporada</span>
+              )}
+              {Number(producto.precio_oferta) > 0 && Number(producto.precio_referencia_oferta) > Number(producto.precio_oferta) && (
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-800">
+                  Oferta −{Math.round((1 - Number(producto.precio_oferta) / Number(producto.precio_referencia_oferta)) * 100)}%
+                </span>
+              )}
+            </div>
+
             {producto.imagen_credito && (
               <p className="mt-1 text-[10px] leading-tight text-gray-500">
                 Foto: {producto.imagen_credito}{' '}
@@ -153,6 +172,12 @@ export default function ProductHorizontalCard({
             >
               {precio > 0 ? `${precio.toFixed(2)} €` : 'Precio pendiente'}
             </p>
+
+            {Number(producto.precio_oferta) > 0 && (
+              <p className="text-xs text-gray-400 line-through">
+                {Number(producto.precio_referencia_oferta).toFixed(2)} €
+              </p>
+            )}
 
             {producto.unidad && (
               <p className="text-xs text-gray-400">
@@ -246,12 +271,16 @@ export default function ProductHorizontalCard({
 
             <button
               onClick={sumar}
+              disabled={!puedeComprar || cantidad >= stockMaximo}
+              aria-label="Aumentar cantidad"
               className="
                 w-8
                 h-8
                 rounded-full
                 bg-gray-200
                 font-bold
+                disabled:cursor-not-allowed
+                disabled:opacity-40
               "
             >
               +
@@ -283,13 +312,13 @@ export default function ProductHorizontalCard({
 
             }}
 
-            disabled={!puedeComprar}
-            title={!puedeComprar ? 'Se habilitará cuando tenga precio y stock' : undefined}
-            className={`rounded-2xl px-4 py-2 font-bold ${puedeComprar
+            disabled={!puedeAñadir}
+            title={!puedeComprar ? 'Se habilitará cuando tenga precio y stock' : stockEnCarrito + cantidad > stockMaximo ? 'La cantidad supera el stock disponible' : undefined}
+            className={`rounded-2xl px-4 py-2 font-bold ${puedeAñadir
               ? 'bg-green-600 text-white'
               : 'cursor-not-allowed bg-gray-300 text-gray-600'}`}
           >
-            {puedeComprar ? 'Añadir' : 'No disponible'}
+            {!puedeComprar ? 'No disponible' : puedeAñadir ? 'Añadir' : 'Stock máximo'}
           </button>
 
         </div>

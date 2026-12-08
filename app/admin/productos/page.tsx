@@ -9,10 +9,14 @@ import { supabase } from '@/lib/supabaseClient'
 
 import AdminGuard from '@/components/auth/AdminGuard'
 import ProductImage from '@/components/productos/ProductImage'
+import OfertaProductoControl from '@/components/admin/OfertaProductoControl'
 
 export default function AdminProductosPage() {
 
   const [productos, setProductos] =
+    useState<any[]>([])
+
+  const [ofertas, setOfertas] =
     useState<any[]>([])
 
   const [categorias, setCategorias] =
@@ -102,6 +106,13 @@ const [previewImagen, setPreviewImagen] =
     if (!error && data) {
 
       setProductos(data)
+
+      const { data: ofertasData, error: errorOfertas } = await supabase
+        .from('ofertas_home')
+        .select('id, producto_id, precio_oferta, precio_referencia, inicio_at, fin_at, activa')
+        .order('inicio_at', { ascending: false })
+
+      if (!errorOfertas && ofertasData) setOfertas(ofertasData)
 
     }
 
@@ -1029,6 +1040,11 @@ const [previewImagen, setPreviewImagen] =
                       />
                       Producto de temporada
                     </label>
+                    <OfertaProductoControl
+                      producto={producto}
+                      ofertas={ofertas.filter(oferta => oferta.producto_id === producto.id)}
+                      alGuardar={cargarProductos}
+                    />
                     <label className="text-xs font-semibold text-gray-600">
                       Precio (€)
                       <input
