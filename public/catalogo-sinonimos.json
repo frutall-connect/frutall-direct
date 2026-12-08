@@ -1,0 +1,682 @@
+[
+  {
+    "producto": "Boniato",
+    "sinonimo": "batata",
+    "variedad": null
+  },
+  {
+    "producto": "Berenjena",
+    "sinonimo": "albergínia",
+    "variedad": null
+  },
+  {
+    "producto": "Pitahaya",
+    "sinonimo": "fruta del dragón",
+    "variedad": "roja"
+  },
+  {
+    "producto": "Pitahaya",
+    "sinonimo": "pitaya",
+    "variedad": "amarilla"
+  },
+  {
+    "producto": "Maracuyá",
+    "sinonimo": "fruta de la pasión",
+    "variedad": null
+  },
+  {
+    "producto": "Yuca",
+    "sinonimo": "mandioca",
+    "variedad": null
+  },
+  {
+    "producto": "Raíz de loto",
+    "sinonimo": "rizoma de loto",
+    "variedad": null
+  },
+  {
+    "producto": "Melón amargo",
+    "sinonimo": "Foe Kwa",
+    "variedad": null
+  },
+  {
+    "producto": "Melón amargo",
+    "sinonimo": "Sopropo",
+    "variedad": null
+  },
+  {
+    "producto": "Brócoli chino",
+    "sinonimo": "kailan",
+    "variedad": null
+  },
+  {
+    "producto": "Brócoli chino",
+    "sinonimo": "gai lan",
+    "variedad": null
+  },
+  {
+    "producto": "Brócoli chino",
+    "sinonimo": "kai lan",
+    "variedad": null
+  },
+  {
+    "producto": "Brócoli",
+    "sinonimo": "brécol",
+    "variedad": null
+  },
+  {
+    "producto": "Piña",
+    "sinonimo": "ananás",
+    "variedad": null
+  },
+  {
+    "producto": "Arándano",
+    "sinonimo": "mirtilo",
+    "variedad": null
+  },
+  {
+    "producto": "Uva espina",
+    "sinonimo": "grosella espinosa",
+    "variedad": null
+  },
+  {
+    "producto": "Kumquat",
+    "sinonimo": "quinoto",
+    "variedad": null
+  },
+  {
+    "producto": "Caqui",
+    "sinonimo": "Persimon®",
+    "variedad": "Rojo Brillante"
+  },
+  {
+    "producto": "Judía verde",
+    "sinonimo": "habichuela verde",
+    "variedad": null
+  },
+  {
+    "producto": "Maíz dulce",
+    "sinonimo": "choclo dulce",
+    "variedad": null
+  },
+  {
+    "producto": "Seta de cardo",
+    "sinonimo": "seta eryngii",
+    "variedad": null
+  },
+  {
+    "producto": "Pera nashi",
+    "sinonimo": "pera asiática",
+    "variedad": null
+  },
+  {
+    "producto": "Tamarillo",
+    "sinonimo": "tomate de árbol",
+    "variedad": null
+  },
+  {
+    "producto": "Lulo",
+    "sinonimo": "naranjilla",
+    "variedad": null
+  },
+  {
+    "producto": "Patata",
+    "sinonimo": "papa",
+    "variedad": null
+  },
+  {
+    "producto": "Curuba",
+    "sinonimo": "parchita banana",
+    "variedad": null
+  },
+  {
+    "producto": "Curuba",
+    "sinonimo": "parcha",
+    "variedad": null
+  },
+  {
+    "producto": "Curuba",
+    "sinonimo": "tumo",
+    "variedad": null
+  },
+  {
+    "producto": "Curuba",
+    "sinonimo": "taxo",
+    "variedad": null
+  },
+  {
+    "producto": "Manzana",
+    "sinonimo": "Pink Lady®",
+    "variedad": null
+  },
+  {
+    "producto": "Manzana",
+    "sinonimo": "Jazz™",
+    "variedad": "Scifresh"
+  },
+  {
+    "producto": "Manzana",
+    "sinonimo": "Envy®",
+    "variedad": "Scilate"
+  },
+  {
+    "producto": "Espinaca de agua",
+    "sinonimo": "ong choi",
+    "variedad": null
+  },
+  {
+    "producto": "Espinaca de agua",
+    "sinonimo": "ong choy",
+    "variedad": null
+  },
+  {
+    "producto": "Espinaca de agua",
+    "sinonimo": "kangkong",
+    "variedad": null
+  },
+  {
+    "producto": "Espinaca de agua",
+    "sinonimo": "kangkung",
+    "variedad": null
+  },
+  {
+    "producto": "Choi sum",
+    "sinonimo": "choy sum",
+    "variedad": null
+  },
+  {
+    "producto": "Choi sum",
+    "sinonimo": "cai xin",
+    "variedad": null
+  },
+  {
+    "producto": "Crisantemo comestible",
+    "sinonimo": "tong ho",
+    "variedad": "Tong ho (hoja redonda)"
+  },
+  {
+    "producto": "Crisantemo comestible",
+    "sinonimo": "tong ho viet",
+    "variedad": "Tong ho viet (hoja alargada)"
+  },
+  {
+    "producto": "Crisantemo comestible",
+    "sinonimo": "tong hao",
+    "variedad": null
+  },
+  {
+    "producto": "Lufa angulosa",
+    "sinonimo": "See Kwa",
+    "variedad": null
+  },
+  {
+    "producto": "Lufa angulosa",
+    "sinonimo": "esponja vegetal",
+    "variedad": null
+  },
+  {
+    "producto": "Lufa angulosa",
+    "sinonimo": "ridged gourd",
+    "variedad": null
+  },
+  {
+    "producto": "Lufa angulosa",
+    "sinonimo": "Chinese okra",
+    "variedad": null
+  },
+  {
+    "producto": "Lufa redonda",
+    "sinonimo": "Round Luffa",
+    "variedad": null
+  },
+  {
+    "producto": "Lufa redonda",
+    "sinonimo": "esponja vegetal lisa",
+    "variedad": null
+  },
+  {
+    "producto": "Lufa redonda",
+    "sinonimo": "calabaza esponja",
+    "variedad": null
+  },
+  {
+    "producto": "Lufa redonda",
+    "sinonimo": "smooth luffa",
+    "variedad": null
+  },
+  {
+    "producto": "Melón de invierno",
+    "sinonimo": "Tong Kwa",
+    "variedad": null
+  },
+  {
+    "producto": "Melón de invierno",
+    "sinonimo": "wax gourd",
+    "variedad": null
+  },
+  {
+    "producto": "Melón de invierno",
+    "sinonimo": "ash gourd",
+    "variedad": null
+  },
+  {
+    "producto": "Melón de invierno",
+    "sinonimo": "calabaza de cera",
+    "variedad": null
+  },
+  {
+    "producto": "Judía de metro",
+    "sinonimo": "Chang dou",
+    "variedad": null
+  },
+  {
+    "producto": "Judía de metro",
+    "sinonimo": "judía metro",
+    "variedad": null
+  },
+  {
+    "producto": "Judía de metro",
+    "sinonimo": "judía espárrago",
+    "variedad": null
+  },
+  {
+    "producto": "Judía de metro",
+    "sinonimo": "judía larga asiática",
+    "variedad": null
+  },
+  {
+    "producto": "Judía de metro",
+    "sinonimo": "long bean",
+    "variedad": null
+  },
+  {
+    "producto": "Judía de metro",
+    "sinonimo": "snake bean",
+    "variedad": null
+  },
+  {
+    "producto": "Poo Kwa",
+    "sinonimo": "Poo Kwa",
+    "variedad": null
+  },
+  {
+    "producto": "Poo Kwa",
+    "sinonimo": "Poo Kwa Long",
+    "variedad": null
+  },
+  {
+    "producto": "Cebollino chino",
+    "sinonimo": "kou choi",
+    "variedad": null
+  },
+  {
+    "producto": "Cebollino chino",
+    "sinonimo": "ajo tuberoso",
+    "variedad": null
+  },
+  {
+    "producto": "Cebollino chino",
+    "sinonimo": "cive chino",
+    "variedad": null
+  },
+  {
+    "producto": "Shiso",
+    "sinonimo": "perilla",
+    "variedad": null
+  },
+  {
+    "producto": "Shiso",
+    "sinonimo": "hoja de perilla",
+    "variedad": null
+  },
+  {
+    "producto": "Shiso",
+    "sinonimo": "hoja shiso",
+    "variedad": null
+  },
+  {
+    "producto": "Fenogreco fresco",
+    "sinonimo": "methi",
+    "variedad": null
+  },
+  {
+    "producto": "Fenogreco fresco",
+    "sinonimo": "hoja de fenogreco",
+    "variedad": null
+  },
+  {
+    "producto": "Fenogreco fresco",
+    "sinonimo": "alholva fresca",
+    "variedad": null
+  },
+  {
+    "producto": "Plátano macho",
+    "sinonimo": "plátano de cocinar",
+    "variedad": null
+  },
+  {
+    "producto": "Plátano macho",
+    "sinonimo": "plátano macho verde",
+    "variedad": "Verde"
+  },
+  {
+    "producto": "Plátano macho",
+    "sinonimo": "plátano macho maduro",
+    "variedad": "Maduro"
+  },
+  {
+    "producto": "Kiwi",
+    "sinonimo": "Zespri Green",
+    "variedad": "Hayward"
+  },
+  {
+    "producto": "Kiwi",
+    "sinonimo": "Zespri SunGold™",
+    "variedad": "ZESY002"
+  },
+  {
+    "producto": "Uva",
+    "sinonimo": "Autumn Crisp®",
+    "variedad": "SugraThirtyFive"
+  },
+  {
+    "producto": "Pimiento",
+    "sinonimo": "Guernica",
+    "variedad": "Pimiento de Gernika"
+  },
+  {
+    "producto": "Pimiento",
+    "sinonimo": "Gernikako Piperra",
+    "variedad": "Pimiento de Gernika"
+  },
+  {
+    "producto": "Pimiento",
+    "sinonimo": "Pimiento de Guernica",
+    "variedad": "Pimiento de Gernika"
+  },
+  {
+    "producto": "Níscalo",
+    "sinonimo": "robellón",
+    "variedad": null
+  },
+  {
+    "producto": "Níscalo",
+    "sinonimo": "rovellón",
+    "variedad": null
+  },
+  {
+    "producto": "Oronja",
+    "sinonimo": "huevo de rey",
+    "variedad": null
+  },
+  {
+    "producto": "Taro",
+    "sinonimo": "eddo",
+    "variedad": null
+  },
+  {
+    "producto": "Taro",
+    "sinonimo": "malanga",
+    "variedad": null
+  },
+  {
+    "producto": "Seta de ostra",
+    "sinonimo": "gírgola",
+    "variedad": null
+  },
+  {
+    "producto": "Okra",
+    "sinonimo": "quimbombó",
+    "variedad": null
+  },
+  {
+    "producto": "Okra",
+    "sinonimo": "quingombó",
+    "variedad": null
+  },
+  {
+    "producto": "Okra",
+    "sinonimo": "quibombo",
+    "variedad": null
+  },
+  {
+    "producto": "Okra",
+    "sinonimo": "gumbo",
+    "variedad": null
+  },
+  {
+    "producto": "Okra",
+    "sinonimo": "okro",
+    "variedad": null
+  },
+  {
+    "producto": "Okra",
+    "sinonimo": "ochro",
+    "variedad": null
+  },
+  {
+    "producto": "Gulupa",
+    "sinonimo": "maracuyá morado",
+    "variedad": null
+  },
+  {
+    "producto": "Judía verde",
+    "sinonimo": "habichuela",
+    "variedad": null
+  },
+  {
+    "producto": "Chayote",
+    "sinonimo": "chayota",
+    "variedad": null
+  },
+  {
+    "producto": "Maíz dulce",
+    "sinonimo": "piña de millo",
+    "variedad": null
+  },
+  {
+    "producto": "Níspero",
+    "sinonimo": "Argelino",
+    "variedad": "Algerie"
+  },
+  {
+    "producto": "Piña",
+    "sinonimo": "Golden Sweet",
+    "variedad": "MD-2"
+  },
+  {
+    "producto": "Piña",
+    "sinonimo": "Oro Miel",
+    "variedad": "MD-2"
+  },
+  {
+    "producto": "Dátil",
+    "sinonimo": "Medjoul",
+    "variedad": "Medjool"
+  },
+  {
+    "producto": "Cebolla",
+    "sinonimo": "Valenciana",
+    "variedad": "Grano de Oro"
+  },
+  {
+    "producto": "Cacahuete",
+    "sinonimo": "maní",
+    "variedad": null
+  },
+  {
+    "producto": "Cacahuete",
+    "sinonimo": "cacahuate",
+    "variedad": null
+  },
+  {
+    "producto": "Anacardo",
+    "sinonimo": "marañón",
+    "variedad": null
+  },
+  {
+    "producto": "Nuez de Brasil",
+    "sinonimo": "nuez de Pará",
+    "variedad": null
+  },
+  {
+    "producto": "Nuez pecana",
+    "sinonimo": "pecana",
+    "variedad": null
+  },
+  {
+    "producto": "Nuez pecana",
+    "sinonimo": "nuez pacana",
+    "variedad": null
+  },
+  {
+    "producto": "Feijoa",
+    "sinonimo": "guayabo-piña",
+    "variedad": null
+  },
+  {
+    "producto": "Carambola",
+    "sinonimo": "fruta estrella",
+    "variedad": null
+  },
+  {
+    "producto": "Durián",
+    "sinonimo": "durian",
+    "variedad": null
+  },
+  {
+    "producto": "Salak",
+    "sinonimo": "fruta serpiente",
+    "variedad": null
+  },
+  {
+    "producto": "Azufaifa china",
+    "sinonimo": "azufaifa",
+    "variedad": null
+  },
+  {
+    "producto": "Azufaifa china",
+    "sinonimo": "dátil chino",
+    "variedad": null
+  },
+  {
+    "producto": "Saluyot fresco",
+    "sinonimo": "saluyot",
+    "variedad": null
+  },
+  {
+    "producto": "Saluyot fresco",
+    "sinonimo": "molokhiya",
+    "variedad": null
+  },
+  {
+    "producto": "Saluyot fresco",
+    "sinonimo": "molokhia",
+    "variedad": null
+  },
+  {
+    "producto": "Saluyot fresco",
+    "sinonimo": "hojas de yute",
+    "variedad": null
+  },
+  {
+    "producto": "Melena de león fresca",
+    "sinonimo": "melena de león",
+    "variedad": null
+  },
+  {
+    "producto": "Melena de león fresca",
+    "sinonimo": "seta erizo",
+    "variedad": null
+  },
+  {
+    "producto": "Maitake fresco",
+    "sinonimo": "seta de castaño",
+    "variedad": null
+  },
+  {
+    "producto": "Mostaza china",
+    "sinonimo": "Kai Choi",
+    "variedad": null
+  },
+  {
+    "producto": "Mostaza china",
+    "sinonimo": "mostaza de hoja china",
+    "variedad": null
+  },
+  {
+    "producto": "Mizuna",
+    "sinonimo": "mostaza japonesa",
+    "variedad": null
+  },
+  {
+    "producto": "Mizuna",
+    "sinonimo": "Japanese mustard",
+    "variedad": null
+  },
+  {
+    "producto": "Kiwiño",
+    "sinonimo": "mini kiwi",
+    "variedad": null
+  },
+  {
+    "producto": "Kiwiño",
+    "sinonimo": "kiwiberry",
+    "variedad": null
+  },
+  {
+    "producto": "Kiwiño",
+    "sinonimo": "hardy kiwi",
+    "variedad": null
+  },
+  {
+    "producto": "Kiwiño",
+    "sinonimo": "kiwi de piel lisa",
+    "variedad": null
+  },
+  {
+    "producto": "Rábano",
+    "sinonimo": "daikon",
+    "variedad": "Daikon (rábano japonés)"
+  },
+  {
+    "producto": "Rábano",
+    "sinonimo": "rábano japonés",
+    "variedad": "Daikon (rábano japonés)"
+  },
+  {
+    "producto": "Mano de Buda",
+    "sinonimo": "cidra mano de Buda",
+    "variedad": null
+  },
+  {
+    "producto": "Tomatillo verde",
+    "sinonimo": "miltomate",
+    "variedad": null
+  },
+  {
+    "producto": "Tomatillo verde",
+    "sinonimo": "tomate de fresadilla",
+    "variedad": null
+  },
+  {
+    "producto": "Chile poblano",
+    "sinonimo": "poblano",
+    "variedad": null
+  },
+  {
+    "producto": "Chile serrano",
+    "sinonimo": "serrano",
+    "variedad": null
+  },
+  {
+    "producto": "Jícama",
+    "sinonimo": "jícama mexicana",
+    "variedad": null
+  },
+  {
+    "producto": "Hoja de lima makrut",
+    "sinonimo": "hoja de combava",
+    "variedad": null
+  }
+]

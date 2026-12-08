@@ -35,6 +35,12 @@ function normalizarTextoBusqueda(valor: string) {
     .trim()
 }
 
+type SinonimoCatalogo = {
+  producto: string
+  sinonimo: string
+  variedad: string | null
+}
+
 export default function ProductosPage() {
 
   return (
@@ -58,6 +64,7 @@ function ProductosContenido() {
 
   const [cargando, setCargando] = useState(true)
   const [errorCatalogo, setErrorCatalogo] = useState('')
+  const [sinonimosCatalogo, setSinonimosCatalogo] = useState<SinonimoCatalogo[]>([])
 
   const searchParams =
     useSearchParams()
@@ -81,6 +88,28 @@ const busquedaUrl =
   }
 
 }, [busquedaUrl])
+
+  useEffect(() => {
+    let vigente = true
+    async function cargarSinonimos() {
+      try {
+        const respuesta = await fetch('/catalogo-sinonimos.json')
+        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`)
+        const data: unknown = await respuesta.json()
+        if (vigente && Array.isArray(data)) {
+          setSinonimosCatalogo(data.filter((fila): fila is SinonimoCatalogo => Boolean(
+            fila && typeof fila.producto === 'string'
+            && typeof fila.sinonimo === 'string'
+            && (fila.variedad === null || typeof fila.variedad === 'string')
+          )))
+        }
+      } catch (error) {
+        console.error('No se pudieron cargar los sinónimos de búsqueda', error)
+      }
+    }
+    void cargarSinonimos()
+    return () => { vigente = false }
+  }, [])
 
   async function cargarProductos() {
     setCargando(true)
@@ -223,7 +252,15 @@ const busquedaUrl =
         producto.categoria,
         producto.categorias?.nombre
       ].filter((valor): valor is string => typeof valor === 'string').join(' ')
-      const coincideBusqueda = normalizarTextoBusqueda(contenido).includes(consulta)
+      const nombreNormalizado = normalizarTextoBusqueda(producto.nombre)
+      const coincideSinonimo = consulta.length >= 2 && sinonimosCatalogo.some(alias =>
+        normalizarTextoBusqueda(alias.sinonimo).includes(consulta)
+        && nombreNormalizado.includes(normalizarTextoBusqueda(alias.producto))
+        && (!alias.variedad || nombreNormalizado.includes(normalizarTextoBusqueda(alias.variedad)))
+      )
+      const coincideBusqueda = !consulta
+        || normalizarTextoBusqueda(contenido).includes(consulta)
+        || coincideSinonimo
 
       const coincideCategoria =
 
@@ -244,7 +281,8 @@ const busquedaUrl =
   }, [
     productos,
     busqueda,
-    categoriaActual
+    categoriaActual,
+    sinonimosCatalogo
   ])
 
   const productosFiltradosOrdenados = useMemo(() => [...productosFiltrados].sort((a, b) => {
