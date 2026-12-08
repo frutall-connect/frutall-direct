@@ -85,7 +85,9 @@ export default function PedidosPage() {
 
     // ===== CLIENTE =====
 
-    if (perfil?.rol !== 'admin') {
+    // Supabase permite que admin y superadmin consulten todos los pedidos.
+    // Mantén este filtro alineado con frutall_admin_select_pedidos.
+    if (!['admin', 'superadmin'].includes(perfil?.rol)) {
 
       query = query.eq(
         'usuario_id',
