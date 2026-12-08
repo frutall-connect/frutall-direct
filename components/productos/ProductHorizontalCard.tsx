@@ -20,10 +20,6 @@ export default function ProductHorizontalCard({
 
   const [cantidad, setCantidad] = useState(1)
 
-  const [envase, setEnvase] = useState('Caja')
-
-  const [variedad, setVariedad] = useState('Normal')
-
   const precio = Number(producto.precio)
   const stock = Number(producto.stock)
   const stockMaximo = Number.isFinite(stock) ? Math.floor(stock) : 0
@@ -189,48 +185,6 @@ export default function ProductHorizontalCard({
 
         </div>
 
-        {/* CHIPS */}
-
-        <div className="flex gap-2 mt-3">
-
-          <select
-            value={envase}
-            onChange={(e) =>
-              setEnvase(e.target.value)
-            }
-            className="
-              bg-gray-100
-              rounded-xl
-              px-3
-              py-2
-              text-sm
-            "
-          >
-            <option>Caja</option>
-            <option>Bolsa</option>
-            <option>Granel</option>
-          </select>
-
-          <select
-            value={variedad}
-            onChange={(e) =>
-              setVariedad(e.target.value)
-            }
-            className="
-              bg-gray-100
-              rounded-xl
-              px-3
-              py-2
-              text-sm
-            "
-          >
-            <option>Normal</option>
-            <option>Premium</option>
-            <option>Extra</option>
-          </select>
-
-        </div>
-
         {/* BOTTOM */}
 
         <div
@@ -300,11 +254,7 @@ export default function ProductHorizontalCard({
 
                 ...producto,
 
-                cantidad,
-
-                envase,
-
-                variedad
+                cantidad
 
               })
 

@@ -14,11 +14,7 @@ interface CartItem {
 
   cantidad: number
 
-  envase?: string
-
-  variedad?: string
-
-  precio_tipo?: 'tarifa' | 'oferta'
+  unidad?: string
 
 }
 
@@ -69,50 +65,21 @@ export const useCartStore = create<CartStore>()(
             return state
           }
 
-          // MISMO PRODUCTO + MISMA VARIEDAD + MISMO ENVASE
-
-          const existente = state.items.find(
-
-            (item) =>
-
-              item.id === producto.id
-
-              && item.envase === producto.envase
-
-              && item.variedad === producto.variedad
-
-              && (item.precio_tipo ?? 'tarifa') === (producto.precio_tipo === 'oferta' ? 'oferta' : 'tarifa')
-
-          )
-
-          // SI YA EXISTE → SUMAR CANTIDAD
-
+          // La fila de productos ya identifica la variedad vendible. No se
+          // separan líneas por opciones genéricas que no existen en el SKU.
+          const existente = state.items.find(item => item.id === producto.id)
           if (existente) {
-
             return {
-
-              items: state.items.map((item) =>
-
-                item.id === producto.id
-                && item.envase === producto.envase
-                && item.variedad === producto.variedad
-                && (item.precio_tipo ?? 'tarifa') === (producto.precio_tipo === 'oferta' ? 'oferta' : 'tarifa')
-
-                  ? {
-
-                      ...item,
-
-                      cantidad:
-                        item.cantidad + producto.cantidad
-
-                    }
-
-                  : item
-
-              )
-
+              items: state.items.map(item => item.id === producto.id
+                ? {
+                    ...item,
+                    nombre: producto.nombre,
+                    precio: producto.precio,
+                    unidad: producto.unidad ?? item.unidad,
+                    cantidad: item.cantidad + cantidadSolicitada
+                  }
+                : item)
             }
-
           }
 
           // SI NO EXISTE → NUEVA LÍNEA
@@ -133,10 +100,7 @@ export const useCartStore = create<CartStore>()(
 
                 cantidad: producto.cantidad,
 
-                envase: producto.envase,
-
-                variedad: producto.variedad,
-                precio_tipo: producto.precio_tipo === 'oferta' ? 'oferta' : 'tarifa'
+                unidad: producto.unidad
 
               }
 
@@ -171,7 +135,38 @@ setItems: (items) =>
     }),
 
     {
-      name: 'frutall-cart'
+      name: 'frutall-cart',
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState && typeof persistedState === 'object'
+          ? persistedState as { items?: unknown }
+          : {}
+        const grouped = new Map<string, CartItem>()
+        if (Array.isArray(persisted.items)) {
+          for (const value of persisted.items) {
+            if (!value || typeof value !== 'object') continue
+            const row = value as Record<string, unknown>
+            const id = typeof row.id === 'string' ? row.id : ''
+            const nombre = typeof row.nombre === 'string' ? row.nombre : ''
+            const precio = Number(row.precio)
+            const cantidad = Number(row.cantidad)
+            if (!id || !nombre || !Number.isFinite(precio) || precio <= 0
+              || !Number.isSafeInteger(cantidad) || cantidad < 1) continue
+            const existing = grouped.get(id)
+            if (existing) {
+              existing.cantidad += cantidad
+            } else {
+              grouped.set(id, {
+                id,
+                nombre,
+                precio,
+                cantidad,
+                unidad: typeof row.unidad === 'string' ? row.unidad : undefined
+              })
+            }
+          }
+        }
+        return { ...currentState, items: [...grouped.values()] }
+      }
     }
 
   )

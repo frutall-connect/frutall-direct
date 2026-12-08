@@ -19,10 +19,6 @@ export default function ProductCard({
 
   const [cantidad, setCantidad] = useState(1)
 
-  const [envase, setEnvase] = useState('Caja')
-
-  const [variedad, setVariedad] = useState('Normal')
-
   return (
 
     <div
@@ -100,46 +96,6 @@ export default function ProductCard({
 
         </div>
 
-        {/* SELECTORES */}
-
-        <div className="grid grid-cols-2 gap-3 mt-5">
-
-          <select
-            value={envase}
-            onChange={(e) =>
-              setEnvase(e.target.value)
-            }
-            className="
-              bg-gray-100
-              rounded-2xl
-              px-4
-              py-3
-            "
-          >
-            <option>Caja</option>
-            <option>Bolsa</option>
-            <option>Granel</option>
-          </select>
-
-          <select
-            value={variedad}
-            onChange={(e) =>
-              setVariedad(e.target.value)
-            }
-            className="
-              bg-gray-100
-              rounded-2xl
-              px-4
-              py-3
-            "
-          >
-            <option>Normal</option>
-            <option>Premium</option>
-            <option>Extra</option>
-          </select>
-
-        </div>
-
         {/* CANTIDAD */}
 
         <div className="mt-4">
@@ -172,11 +128,7 @@ export default function ProductCard({
 
               ...producto,
 
-              cantidad,
-
-              envase,
-
-              variedad
+              cantidad
 
             })
 

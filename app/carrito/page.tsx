@@ -355,17 +355,9 @@ export default function CarritoPage() {
                     >
 
                       <p className="text-gray-500">
-                        📦 {item.envase}
-                      </p>
-
-                      <p className="text-gray-500">
-                        ⭐ {item.variedad}
-                      </p>
-
-                      <p className="text-gray-500">
                         🔢 Cantidad:
                         {' '}
-                        {item.cantidad}
+                        {item.cantidad}{item.unidad ? ` ${item.unidad}` : ''}
                       </p>
 
                     </div>
@@ -393,9 +385,7 @@ export default function CarritoPage() {
                         text-gray-400
                       "
                     >
-                      {item.precio}
-                      {' '}
-                      € unidad
+                      {item.precio} €{item.unidad ? ` / ${item.unidad}` : ' / unidad'}
                     </p>
 
                   </div>
