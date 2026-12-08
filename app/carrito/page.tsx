@@ -5,9 +5,6 @@ import { useEffect, useRef, useState } from 'react'
 import MobileLayout
   from '@/components/layout/MobileLayout'
 
-import BackButton
-  from '@/components/ui/BackButton'
-
 import BottomNav
   from '@/components/layout/BottomNav'
 
@@ -243,8 +240,6 @@ export default function CarritoPage() {
   return (
 
     <MobileLayout>
-
-     <BackButton />
 
       <div className="pb-28">
 

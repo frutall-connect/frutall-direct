@@ -4,9 +4,6 @@ import { useEffect, useState } from 'react'
 
 import MobileLayout from '@/components/layout/MobileLayout'
 
-import BackButton
-  from '@/components/ui/BackButton'
-
 import BottomNav from '@/components/layout/BottomNav'
 
 import { supabase } from '@/lib/supabaseClient'
@@ -178,8 +175,6 @@ export default function PedidosPage() {
 
     <MobileLayout>
 
-     <BackButton />
-
       <div className="min-h-screen bg-white pb-32">
 
         {/* HEADER */}
@@ -192,7 +187,7 @@ export default function PedidosPage() {
             pb-4
             border-b
             sticky
-            top-0
+            top-16
             z-40
           "
         >

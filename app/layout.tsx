@@ -1,6 +1,6 @@
 import './globals.css'
 
-import AppleHeader from '@/components/home/AppleHeader'
+import AppChrome from '@/components/layout/AppChrome'
 
 export const metadata = {
 
@@ -42,7 +42,7 @@ export default function RootLayout({
 
       <body className="bg-white">
 
-        {children}
+        <AppChrome>{children}</AppChrome>
 
       </body>
 

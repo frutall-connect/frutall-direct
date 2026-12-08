@@ -3,9 +3,6 @@
 import { useEffect, useState }
   from 'react'
 
-import Header
-  from '@/components/layout/Header'
-
 import BottomNav
   from '@/components/layout/BottomNav'
 
@@ -80,8 +77,6 @@ function togglePreparado(
   return (
 
     <>
-
-      <Header />
 
       <main
         className="

@@ -1,0 +1,206 @@
+'use client'
+
+import Image from 'next/image'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { ChevronDown, Menu, X } from 'lucide-react'
+import { FaArrowLeft, FaWhatsapp } from 'react-icons/fa'
+import { supabase } from '@/lib/supabaseClient'
+
+type MenuLink = { href: string; label: string; icon: string }
+type MenuGroupId = 'comprar' | 'cuenta' | 'admin' | 'almacen'
+
+const linksCompra: MenuLink[] = [
+  { href: '/productos', label: 'Productos', icon: '🍎' },
+  { href: '/ofertas', label: 'Ofertas del día', icon: '🔥' },
+  { href: '/pedidos', label: 'Mis pedidos', icon: '📦' },
+  { href: '/carrito', label: 'Carrito', icon: '🛒' }
+]
+
+const linksAdmin: MenuLink[] = [
+  { href: '/admin', label: 'Panel de administración', icon: '🏠' },
+  { href: '/admin/dashboard', label: 'Indicadores', icon: '📊' },
+  { href: '/admin/productos', label: 'Productos, precios y stock', icon: '🍅' },
+  { href: '/admin/ofertas', label: 'Ofertas', icon: '🔥' },
+  { href: '/admin/clientes', label: 'Clientes y precios pactados', icon: '👥' },
+  { href: '/admin/importar-tarifa', label: 'Importar tarifas', icon: '📥' },
+  { href: '/admin/variedades', label: 'Variedades', icon: '🌱' },
+  { href: '/admin/home', label: 'Portada y campañas', icon: '🖼️' },
+  { href: '/admin/pedidos', label: 'Gestión de pedidos', icon: '🧾' },
+  { href: '/admin/tarifas', label: 'Tarifas de proveedor', icon: '💶' },
+  { href: '/almacen', label: 'Almacén', icon: '📦' },
+  { href: '/almacen/picking', label: 'Preparación de pedidos', icon: '✅' }
+]
+
+const linksAlmacen: MenuLink[] = [
+  { href: '/almacen', label: 'Pedidos para preparar', icon: '📦' },
+  { href: '/almacen/picking', label: 'Picking', icon: '✅' }
+]
+
+function rutaActiva(pathname: string, href: string) {
+  return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`)
+}
+
+export default function AppChrome({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const [menuAbierto, setMenuAbierto] = useState(false)
+  const [grupoAbierto, setGrupoAbierto] = useState<MenuGroupId | null>(null)
+  const [autenticado, setAutenticado] = useState(false)
+  const [rol, setRol] = useState('')
+
+  useEffect(() => {
+    setMenuAbierto(false)
+    setGrupoAbierto(null)
+  }, [pathname])
+
+  useEffect(() => {
+    let vigente = true
+
+    async function cargarSesion() {
+      const { data } = await supabase.auth.getUser()
+      if (!vigente) return
+      setAutenticado(Boolean(data.user))
+      if (!data.user) {
+        setRol('')
+        return
+      }
+      const { data: rolActual } = await supabase.rpc('frutall_rol_comercial')
+      if (vigente && typeof rolActual === 'string') setRol(rolActual.trim().toLowerCase())
+    }
+
+    void cargarSesion()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAutenticado(Boolean(session?.user))
+      setRol('')
+      if (!session?.user) {
+        return
+      }
+      window.setTimeout(async () => {
+        const { data: rolActual } = await supabase.rpc('frutall_rol_comercial')
+        if (vigente && typeof rolActual === 'string') setRol(rolActual.trim().toLowerCase())
+      }, 0)
+    })
+
+    return () => {
+      vigente = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!menuAbierto) return
+    function cerrarConEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMenuAbierto(false)
+    }
+    window.addEventListener('keydown', cerrarConEscape)
+    return () => window.removeEventListener('keydown', cerrarConEscape)
+  }, [menuAbierto])
+
+  const rutasSinCabecera = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback']
+  const mostrarCabecera = !rutasSinCabecera.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
+  const esAdmin = rol === 'admin' || rol === 'superadmin'
+  const esAlmacen = rol === 'almacen'
+
+  async function cerrarSesion() {
+    await supabase.auth.signOut()
+    setMenuAbierto(false)
+    router.replace('/login')
+  }
+
+  function volver() {
+    if (window.history.length > 1) router.back()
+    else router.push('/')
+  }
+
+  function grupo(id: MenuGroupId, titulo: string, icono: string, enlaces: MenuLink[]) {
+    const abierto = grupoAbierto === id
+    return (
+      <section key={id} className="border-b border-gray-100 last:border-b-0">
+        <button
+          type="button"
+          aria-expanded={abierto}
+          onClick={() => setGrupoAbierto(abierto ? null : id)}
+          className="flex w-full items-center justify-between px-4 py-3 text-left font-bold text-gray-900 hover:bg-gray-50"
+        >
+          <span>{icono} {titulo}</span>
+          <ChevronDown size={18} className={`transition-transform ${abierto ? 'rotate-180' : ''}`} />
+        </button>
+        {abierto && (
+          <div className="pb-2">
+            {enlaces.map(enlace => (
+              <Link
+                key={enlace.href}
+                href={enlace.href}
+                onClick={() => setMenuAbierto(false)}
+                aria-current={rutaActiva(pathname, enlace.href) ? 'page' : undefined}
+                className={`block px-7 py-2.5 text-sm ${rutaActiva(pathname, enlace.href) ? 'bg-green-50 font-bold text-green-800' : 'text-gray-700 hover:bg-gray-50'}`}
+              >
+                <span className="mr-2">{enlace.icon}</span>{enlace.label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  return (
+    <>
+      {mostrarCabecera && (
+        <header className="sticky top-0 z-[100] border-b border-black/10 bg-[#f5f3eb]/95 shadow-sm backdrop-blur">
+          <div className="relative mx-auto flex h-16 max-w-screen-lg items-center justify-between px-4">
+            <Link href="/" aria-label="FrutALL, inicio" className="shrink-0">
+              <Image src="/logo-frutall-direct.png" alt="FrutALL Direct" width={150} height={50} priority className="h-10 w-auto object-contain" />
+            </Link>
+
+            <div className="flex items-center gap-2 sm:gap-4">
+              <a
+                href="https://wa.me/34619627250"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Contactar con FRUTALL por WhatsApp"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white"
+              >
+                <FaWhatsapp size={23} className="text-[#25D366]" />
+              </a>
+              <button type="button" onClick={volver} aria-label="Volver a la página anterior" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5">
+                <FaArrowLeft size={19} className="text-gray-900" />
+              </button>
+              <button
+                type="button"
+                aria-label={menuAbierto ? 'Cerrar menú' : 'Abrir menú'}
+                aria-expanded={menuAbierto}
+                aria-controls="menu-principal-frutall"
+                onClick={() => setMenuAbierto(abierto => !abierto)}
+                className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-black/5"
+              >
+                {menuAbierto ? <X size={25} /> : <Menu size={26} />}
+              </button>
+            </div>
+
+            {menuAbierto && (
+              <>
+                <button type="button" aria-label="Cerrar menú" onClick={() => setMenuAbierto(false)} className="fixed inset-16 z-40 cursor-default" />
+                <nav id="menu-principal-frutall" aria-label="Menú principal" className="absolute right-3 top-full z-50 mt-2 max-h-[80vh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border border-gray-200 bg-white py-2 shadow-2xl">
+                  <Link href="/" onClick={() => setMenuAbierto(false)} aria-current={pathname === '/' ? 'page' : undefined} className="block border-b border-gray-100 px-4 py-3 font-bold text-gray-900 hover:bg-gray-50">🏠 Inicio</Link>
+                  {grupo('comprar', 'Compra', '🛍️', autenticado ? linksCompra : linksCompra.filter(enlace => enlace.href === '/productos' || enlace.href === '/ofertas' || enlace.href === '/carrito'))}
+                  {autenticado && grupo('cuenta', 'Mi cuenta', '👤', [{ href: '/cuenta', label: 'Datos de mi cuenta', icon: '⚙️' }])}
+                  {esAdmin && grupo('admin', 'Administración', '🛠️', linksAdmin)}
+                  {esAlmacen && grupo('almacen', 'Almacén', '📦', linksAlmacen)}
+                  {autenticado ? (
+                    <button type="button" onClick={() => void cerrarSesion()} className="w-full px-4 py-3 text-left font-bold text-red-700 hover:bg-red-50">🚪 Cerrar sesión</button>
+                  ) : (
+                    <Link href="/login" onClick={() => setMenuAbierto(false)} className="block px-4 py-3 font-bold text-green-800 hover:bg-green-50">Iniciar sesión</Link>
+                  )}
+                </nav>
+              </>
+            )}
+          </div>
+        </header>
+      )}
+      {children}
+    </>
+  )
+}

@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react'
 import MobileLayout from '@/components/layout/MobileLayout'
 import BottomNav from '@/components/layout/BottomNav'
 
-import AppleHeader from '@/components/home/AppleHeader'
 import AppleHero from '@/components/home/AppleHero'
 import AppleCategories from '@/components/home/AppleCategories'
 import AppleOffer from '@/components/home/AppleOffer'
@@ -199,20 +198,6 @@ items.reduce(
 return (
 
 <MobileLayout>
-
-  {/* HEADER BLANCO */}
-
-  <div
-    className="
-      bg-white
-      w-full
-      px-4
-      pt-3
-      pb-2
-    "
-  >
-    <AppleHeader />
-  </div>
 
   {/* CONTENIDO */}
 

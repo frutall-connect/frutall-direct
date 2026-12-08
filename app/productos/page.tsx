@@ -9,9 +9,6 @@ import {
 
 import Link from 'next/link'
 
-import BackButton
-  from '@/components/ui/BackButton'
-
 import { useSearchParams } from 'next/navigation'
 
 import MobileLayout from '@/components/layout/MobileLayout'
@@ -267,8 +264,6 @@ const busquedaUrl =
 
     <MobileLayout>
 
-     <BackButton />
-
       <div className="min-h-screen bg-white pb-44">
 
         {/* HEADER */}
@@ -281,7 +276,7 @@ const busquedaUrl =
             pb-4
             border-b
             sticky
-            top-0
+            top-16
             z-40
           "
         >

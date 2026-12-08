@@ -521,7 +521,7 @@ const [previewImagen, setPreviewImagen] =
               pb-4
               border-b
               sticky
-              top-0
+              top-16
               z-40
             "
           >

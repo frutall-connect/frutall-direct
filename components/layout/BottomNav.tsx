@@ -40,7 +40,9 @@ export default function BottomNav() {
       <div className="w-full max-w-md bg-white border-t shadow-lg flex justify-around py-3">
 
         {items.map((item) => {
-          const active = pathname.startsWith(item.href)
+          const active = item.href === '/'
+            ? pathname === '/'
+            : pathname === item.href || pathname.startsWith(`${item.href}/`)
 
           return (
             <Link

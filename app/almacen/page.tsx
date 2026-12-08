@@ -1,8 +1,5 @@
 'use client'
 
-import Header
-  from '@/components/layout/Header'
-
 import BottomNav
   from '@/components/layout/BottomNav'
 
@@ -135,8 +132,6 @@ export default function AlmacenPage() {
 <AdminGuard allow={['admin', 'superadmin', 'almacen']}>
 
 <>
-
-<Header />
 
     <div
       className="
