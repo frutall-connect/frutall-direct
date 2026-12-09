@@ -4,6 +4,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from 'react'
 
@@ -41,6 +42,33 @@ type SinonimoCatalogo = {
   variedad: string | null
 }
 
+type EventoReconocimientoVoz = {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>
+}
+
+type ReconocimientoVoz = {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  maxAlternatives: number
+  onresult: ((event: EventoReconocimientoVoz) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+
+type ConstructorReconocimientoVoz = new () => ReconocimientoVoz
+
+function constructorReconocimientoVoz(): ConstructorReconocimientoVoz | undefined {
+  if (typeof window === 'undefined') return undefined
+  const navegador = window as Window & {
+    SpeechRecognition?: ConstructorReconocimientoVoz
+    webkitSpeechRecognition?: ConstructorReconocimientoVoz
+  }
+  return navegador.SpeechRecognition || navegador.webkitSpeechRecognition
+}
+
 export default function ProductosPage() {
 
   return (
@@ -68,6 +96,10 @@ function ProductosContenido() {
   const [usuarioFavoritosId, setUsuarioFavoritosId] = useState<string | null>(null)
   const [idsFavoritos, setIdsFavoritos] = useState<Set<string>>(() => new Set())
   const [mostrarSoloFavoritos, setMostrarSoloFavoritos] = useState(false)
+  const [vozDisponible, setVozDisponible] = useState<boolean | null>(null)
+  const [escuchandoVoz, setEscuchandoVoz] = useState(false)
+  const [errorVoz, setErrorVoz] = useState('')
+  const reconocimientoVoz = useRef<ReconocimientoVoz | null>(null)
 
   const searchParams =
     useSearchParams()
@@ -115,6 +147,11 @@ const busquedaUrl =
   }, [])
 
   useEffect(() => {
+    setVozDisponible(Boolean(constructorReconocimientoVoz()))
+    return () => reconocimientoVoz.current?.stop()
+  }, [])
+
+  useEffect(() => {
     let vigente = true
     async function cargarFavoritos() {
       const { data } = await supabase.auth.getUser()
@@ -144,6 +181,56 @@ const busquedaUrl =
       localStorage.setItem(`frutall-favoritos:${usuarioFavoritosId}`, JSON.stringify([...siguientes]))
     } catch (error) {
       console.error('No se pudieron guardar los favoritos en este dispositivo', error)
+    }
+  }
+
+  function buscarPorVoz() {
+    if (escuchandoVoz) {
+      reconocimientoVoz.current?.stop()
+      return
+    }
+    const Constructor = constructorReconocimientoVoz()
+    if (!Constructor) {
+      setVozDisponible(false)
+      setErrorVoz('Este navegador no admite búsqueda por voz. Puedes dictar con el teclado del dispositivo.')
+      return
+    }
+
+    setErrorVoz('')
+    const reconocimiento = new Constructor()
+    reconocimiento.lang = 'es-ES'
+    reconocimiento.continuous = false
+    reconocimiento.interimResults = false
+    reconocimiento.maxAlternatives = 1
+    reconocimiento.onresult = (evento) => {
+      const texto = evento.results[0]?.[0]?.transcript.trim()
+      if (texto) {
+        setBusqueda(texto)
+        setMostrarSoloFavoritos(false)
+      }
+    }
+    reconocimiento.onerror = (evento) => {
+      setEscuchandoVoz(false)
+      if (evento.error === 'not-allowed' || evento.error === 'service-not-allowed') {
+        setErrorVoz('No se pudo acceder al micrófono. Revisa el permiso del navegador.')
+      } else if (evento.error === 'no-speech') {
+        setErrorVoz('No se detectó voz. Pulsa el micrófono e inténtalo de nuevo.')
+      } else {
+        setErrorVoz('No se reconoció la búsqueda. Puedes escribirla en el campo.')
+      }
+    }
+    reconocimiento.onend = () => {
+      setEscuchandoVoz(false)
+      if (reconocimientoVoz.current === reconocimiento) reconocimientoVoz.current = null
+    }
+    reconocimientoVoz.current = reconocimiento
+    try {
+      reconocimiento.start()
+      setEscuchandoVoz(true)
+    } catch (error) {
+      console.error('No se pudo iniciar la búsqueda por voz', error)
+      setEscuchandoVoz(false)
+      setErrorVoz('No se pudo iniciar el micrófono. Inténtalo de nuevo.')
     }
   }
 
@@ -300,7 +387,7 @@ const busquedaUrl =
 
       const coincideCategoria =
 
-        categoriaActual
+        categoriaActual && !busqueda.trim()
 
           ? normalizarTextoBusqueda(producto.categorias?.nombre || '') ===
             normalizarTextoBusqueda(categoriaActual)
@@ -332,19 +419,40 @@ const busquedaUrl =
       || a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
   }), [productosFiltrados])
 
+  const mostrarInicioCompacto = !busqueda.trim() && !categoriaActual && !mostrarSoloFavoritos
+
+  const productosOfertasDia = useMemo(
+    () => mostrarInicioCompacto
+      ? productosFiltradosOrdenados.filter(producto => Number(producto.precio_oferta) > 0)
+      : [],
+    [productosFiltradosOrdenados, mostrarInicioCompacto]
+  )
+
+  const idsOfertasDia = useMemo(
+    () => new Set(productosOfertasDia.map(producto => producto.id)),
+    [productosOfertasDia]
+  )
+
   const productosTemporada = useMemo(
     () => busqueda.trim()
       ? []
-      : productosFiltradosOrdenados.filter(producto => producto.es_de_temporada === true),
-    [productosFiltradosOrdenados, busqueda]
+      : productosFiltradosOrdenados.filter(producto => producto.es_de_temporada === true
+        && (!mostrarInicioCompacto || !idsOfertasDia.has(producto.id))),
+    [productosFiltradosOrdenados, busqueda, mostrarInicioCompacto, idsOfertasDia]
   )
 
   const productosRestoCatalogo = useMemo(
-    () => busqueda.trim()
-      ? productosFiltradosOrdenados
-      : productosFiltradosOrdenados.filter(producto => producto.es_de_temporada !== true),
-    [productosFiltradosOrdenados, busqueda]
+    () => mostrarInicioCompacto
+      ? []
+      : busqueda.trim()
+        ? productosFiltradosOrdenados
+        : productosFiltradosOrdenados.filter(producto => producto.es_de_temporada !== true),
+    [productosFiltradosOrdenados, busqueda, mostrarInicioCompacto]
   )
+
+  const productosVisibles = mostrarInicioCompacto
+    ? [...productosOfertasDia, ...productosTemporada]
+    : productosFiltradosOrdenados
 
   const totalProductos = items.reduce(
 
@@ -435,25 +543,64 @@ const busquedaUrl =
           {/* BUSCADOR */}
 
           <div className="mt-4">
-
-            <input
-              type="text"
-              placeholder="Buscar productos..."
-              value={busqueda}
-              onChange={(e) =>
-                setBusqueda(e.target.value)
-              }
-              className="
-                w-full
-                bg-white
-                rounded-2xl
-                px-5
-                py-4
-                outline-none
-                text-base
-              "
-            />
-
+            <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 shadow-sm transition focus-within:border-green-600 focus-within:ring-2 focus-within:ring-green-100">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5 shrink-0 text-gray-500">
+                <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="1.8" />
+                <path d="m16 16 4.2 4.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+              <input
+                type="search"
+                aria-label="Buscar productos"
+                placeholder="Buscar productos..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                className="min-w-0 flex-1 bg-transparent py-4 text-base outline-none placeholder:text-gray-500"
+              />
+              {busqueda && (
+                <button
+                  type="button"
+                  aria-label="Borrar búsqueda"
+                  onClick={() => setBusqueda('')}
+                  className="rounded-full px-2 py-1 text-xl leading-none text-gray-500 hover:bg-gray-100"
+                >
+                  ×
+                </button>
+              )}
+              {vozDisponible && (
+                <button
+                  type="button"
+                  aria-label={escuchandoVoz ? 'Detener búsqueda por voz' : 'Buscar productos por voz'}
+                  aria-pressed={escuchandoVoz}
+                  title={escuchandoVoz ? 'Detener escucha' : 'Buscar por voz'}
+                  onClick={buscarPorVoz}
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${escuchandoVoz ? 'bg-red-100 text-red-700 ring-2 ring-red-200' : 'bg-gray-100 text-gray-700 hover:bg-green-50 hover:text-green-800'}`}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+                    <rect x="9" y="3" width="6" height="12" rx="3" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                </button>
+              )}
+            </div>
+            <p className="mt-1 px-1 text-xs text-gray-500">
+              {mostrarInicioCompacto ? 'Busca para consultar el catálogo completo.' : 'Busca por nombre, categoría o variedad.'}
+            </p>
+            {vozDisponible === true && (
+              <p className="mt-1 px-1 text-xs text-gray-500">
+                La búsqueda por voz requiere permiso de micrófono. El audio se procesa según el servicio que use tu navegador.
+              </p>
+            )}
+            {vozDisponible === false && (
+              <p className="mt-1 px-1 text-xs text-gray-500">
+                Este navegador no admite búsqueda por voz; puedes usar el dictado del teclado del dispositivo.
+              </p>
+            )}
+            {escuchandoVoz && (
+              <p role="status" className="mt-2 px-1 text-sm font-medium text-red-700">
+                Escuchando… Pulsa el micrófono para terminar.
+              </p>
+            )}
+            {errorVoz && <p role="alert" className="mt-2 px-1 text-sm text-amber-800">{errorVoz}</p>}
           </div>
 
           {/* FILTROS */}
@@ -470,9 +617,9 @@ const busquedaUrl =
 
             <Link
               href="/productos"
-              onClick={() => setMostrarSoloFavoritos(false)}
-              aria-current={!categoriaActual ? 'page' : undefined}
-              className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${!categoriaActual ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
+              onClick={() => { setMostrarSoloFavoritos(false); setBusqueda('') }}
+              aria-current={!categoriaActual && !busqueda.trim() ? 'page' : undefined}
+              className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${!categoriaActual && !busqueda.trim() ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
             >
               Todos
             </Link>
@@ -493,9 +640,9 @@ const busquedaUrl =
               <Link
                 key={categoria.id}
                 href={`/productos?categoria=${encodeURIComponent(categoria.nombre)}`}
-                onClick={() => setMostrarSoloFavoritos(false)}
-                aria-current={categoriaActual && normalizarTextoBusqueda(categoriaActual) === normalizarTextoBusqueda(categoria.nombre) ? 'page' : undefined}
-                className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${categoriaActual && normalizarTextoBusqueda(categoriaActual) === normalizarTextoBusqueda(categoria.nombre) ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
+                onClick={() => { setMostrarSoloFavoritos(false); setBusqueda('') }}
+                aria-current={!busqueda.trim() && categoriaActual && normalizarTextoBusqueda(categoriaActual) === normalizarTextoBusqueda(categoria.nombre) ? 'page' : undefined}
+                className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${!busqueda.trim() && categoriaActual && normalizarTextoBusqueda(categoriaActual) === normalizarTextoBusqueda(categoria.nombre) ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
               >
                 {categoria.icono} {categoria.nombre}
               </Link>
@@ -525,16 +672,28 @@ const busquedaUrl =
               </button>
             </div>
           )}
-          {!cargando && !errorCatalogo && productosFiltradosOrdenados.length === 0 && (
+          {!cargando && !errorCatalogo && productosVisibles.length === 0 && (
             <p className="rounded-2xl bg-gray-50 p-5 text-center text-gray-600">
               {productos.length === 0
                 ? 'Todavía no hay productos visibles en el catálogo.'
+                : mostrarInicioCompacto
+                  ? 'Ahora no hay ofertas del día ni productos de temporada. Busca un producto o elige una categoría.'
                 : mostrarSoloFavoritos
                   ? 'No tienes productos favoritos que coincidan con esta búsqueda.'
                 : 'No encontramos productos con esa búsqueda o categoría.'}
             </p>
           )}
-          {!cargando && !errorCatalogo && productosFiltradosOrdenados.length > 0 && <>
+          {!cargando && !errorCatalogo && productosVisibles.length > 0 && <>
+          {productosOfertasDia.length > 0 && (
+            <section aria-labelledby="productos-ofertas-titulo" className="space-y-4">
+              <h2 id="productos-ofertas-titulo" className="text-xl font-black text-gray-900">
+                Ofertas del día
+              </h2>
+              {productosOfertasDia.map(producto => (
+                <ProductHorizontalCard key={producto.id} producto={producto} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
+              ))}
+            </section>
+          )}
           {productosTemporada.length > 0 && (
             <section aria-labelledby="productos-temporada-titulo" className="space-y-4">
               <h2 id="productos-temporada-titulo" className="text-xl font-black text-gray-900">
