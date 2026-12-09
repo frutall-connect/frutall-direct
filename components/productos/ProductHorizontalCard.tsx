@@ -107,12 +107,11 @@ export default function ProductHorizontalCard({
 
         {/* TOP */}
 
-        <div className="flex justify-between">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_5.5rem] gap-x-2 sm:grid-cols-[minmax(0,1fr)_7rem] sm:gap-x-3">
 
-          <div className="min-w-0 flex-1">
-
-            <div className="flex items-start gap-2">
-              <h2 className="min-w-0 flex-1 text-lg font-black leading-tight text-gray-800">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-start gap-1">
+              <h2 className="min-w-0 flex-1 break-words text-lg font-black leading-tight text-gray-800">
                 {producto.nombre}
               </h2>
               {onAlternarFavorito && (
@@ -121,7 +120,7 @@ export default function ProductHorizontalCard({
                   aria-label={favorito ? `Quitar ${producto.nombre} de favoritos` : `Añadir ${producto.nombre} a favoritos`}
                   aria-pressed={favorito}
                   onClick={() => onAlternarFavorito(producto.id)}
-                  className="-mt-1 rounded-full px-2 py-1 text-xl leading-none text-amber-600 hover:bg-amber-50"
+                  className="-mt-1 shrink-0 rounded-full px-1.5 py-1 text-xl leading-none text-amber-600 hover:bg-amber-50"
                 >
                   {favorito ? '★' : '☆'}
                 </button>
@@ -138,60 +137,43 @@ export default function ProductHorizontalCard({
                 </span>
               )}
             </div>
-
-            {producto.imagen_credito && (
-              <p className="mt-1 text-[10px] leading-tight text-gray-500">
-                Foto: {producto.imagen_credito}{' '}
-                {producto.imagen_licencia_url && (
-                  <a href={producto.imagen_licencia_url} target="_blank" rel="noreferrer" className="underline">
-                    Licencia
-                  </a>
-                )}
-                {producto.imagen_fuente_url && (
-                  <a href={producto.imagen_fuente_url} target="_blank" rel="noreferrer" className="ml-1 underline">
-                    Fuente
-                  </a>
-                )}
-              </p>
-            )}
-
-            <p
-              className="
-                text-sm
-                text-gray-500
-                mt-1
-              "
-            >
-              {stock > 0 ? `${stock} disponibles` : 'Sin stock'}
-            </p>
-
           </div>
 
-          <div className="text-right">
-
-            <p
-              className="
-                text-xl
-                font-black
-                text-green-700
-              "
-            >
-              {precio > 0 ? `${precio.toFixed(2)} €` : 'Precio pendiente'}
+          <div className="w-[5.5rem] text-right sm:w-28">
+            <p className="break-words text-base font-black leading-tight text-green-700 sm:text-xl">
+              {precio > 0
+                ? <span className="whitespace-nowrap">{precio.toFixed(2)} €</span>
+                : <><span className="block">Precio</span><span className="block">pendiente</span></>}
             </p>
-
             {Number(producto.precio_oferta) > 0 && (
-              <p className="text-xs text-gray-400 line-through">
+              <p className="mt-1 text-xs text-gray-400 line-through">
                 {Number(producto.precio_referencia_oferta).toFixed(2)} €
               </p>
             )}
-
             {producto.unidad && (
-              <p className="text-xs text-gray-400">
-                / {producto.unidad}
-              </p>
+              <p className="text-xs text-gray-400">/ {producto.unidad}</p>
             )}
-
           </div>
+
+          {producto.imagen_credito && (
+            <p className="col-span-2 mt-1 break-words text-[10px] leading-tight text-gray-500">
+              Foto: {producto.imagen_credito}{' '}
+              {producto.imagen_licencia_url && (
+                <a href={producto.imagen_licencia_url} target="_blank" rel="noreferrer" className="underline">
+                  Licencia
+                </a>
+              )}
+              {producto.imagen_fuente_url && (
+                <a href={producto.imagen_fuente_url} target="_blank" rel="noreferrer" className="ml-1 underline">
+                  Fuente
+                </a>
+              )}
+            </p>
+          )}
+
+          <p className="col-span-2 mt-1 text-sm text-gray-500">
+            {stock > 0 ? `${stock} disponibles` : 'Sin stock'}
+          </p>
 
         </div>
 
