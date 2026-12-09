@@ -55,6 +55,8 @@ export default function ProductHorizontalCard({
 
     <div
       className="
+        w-full
+        min-w-0
         bg-white
         rounded-3xl
         shadow-md
@@ -103,15 +105,15 @@ export default function ProductHorizontalCard({
 
       {/* INFO */}
 
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
 
         {/* TOP */}
 
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_5.5rem] gap-x-2 sm:grid-cols-[minmax(0,1fr)_7rem] sm:gap-x-3">
+        <div className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_7rem]">
 
-          <div className="min-w-0">
+          <div className="min-w-0 sm:col-start-1 sm:row-start-1">
             <div className="flex min-w-0 items-start gap-1">
-              <h2 className="min-w-0 flex-1 break-words text-lg font-black leading-tight text-gray-800">
+              <h2 className="min-w-0 flex-1 break-words text-lg font-black leading-tight text-gray-800 [overflow-wrap:anywhere]">
                 {producto.nombre}
               </h2>
               {onAlternarFavorito && (
@@ -139,8 +141,8 @@ export default function ProductHorizontalCard({
             </div>
           </div>
 
-          <div className="w-[5.5rem] text-right sm:w-28">
-            <p className="break-words text-base font-black leading-tight text-green-700 sm:text-xl">
+          <div className="min-w-0 text-left sm:col-start-2 sm:row-start-1 sm:w-28 sm:text-right">
+            <p className="break-words text-sm font-black leading-tight text-green-700 sm:text-xl">
               {precio > 0
                 ? <span className="whitespace-nowrap">{precio.toFixed(2)} €</span>
                 : <><span className="block">Precio</span><span className="block">pendiente</span></>}
@@ -156,7 +158,7 @@ export default function ProductHorizontalCard({
           </div>
 
           {producto.imagen_credito && (
-            <p className="col-span-2 mt-1 break-words text-[10px] leading-tight text-gray-500">
+            <p className="col-span-1 mt-1 break-words text-[10px] leading-tight text-gray-500 sm:col-span-2">
               Foto: {producto.imagen_credito}{' '}
               {producto.imagen_licencia_url && (
                 <a href={producto.imagen_licencia_url} target="_blank" rel="noreferrer" className="underline">
@@ -171,7 +173,7 @@ export default function ProductHorizontalCard({
             </p>
           )}
 
-          <p className="col-span-2 mt-1 text-sm text-gray-500">
+          <p className="col-span-1 mt-1 text-sm text-gray-500 sm:col-span-2">
             {stock > 0 ? `${stock} disponibles` : 'Sin stock'}
           </p>
 
