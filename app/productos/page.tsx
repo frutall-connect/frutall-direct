@@ -335,14 +335,14 @@ const busquedaUrl =
   const productosTemporada = useMemo(
     () => busqueda.trim()
       ? []
-      : productosFiltradosOrdenados.filter(producto => producto.es_de_temporada === true && sePuedeComprar(producto)),
+      : productosFiltradosOrdenados.filter(producto => producto.es_de_temporada === true),
     [productosFiltradosOrdenados, busqueda]
   )
 
   const productosRestoCatalogo = useMemo(
     () => busqueda.trim()
       ? productosFiltradosOrdenados
-      : productosFiltradosOrdenados.filter(producto => !(producto.es_de_temporada === true && sePuedeComprar(producto))),
+      : productosFiltradosOrdenados.filter(producto => producto.es_de_temporada !== true),
     [productosFiltradosOrdenados, busqueda]
   )
 
