@@ -64,6 +64,10 @@ export default function CarritoPage() {
     (state) => state.setItems
   )
 
+  const setQuantity = useCartStore(
+    (state) => state.setQuantity
+  )
+
   const total = items.reduce(
 
     (acc, item) =>
@@ -72,6 +76,10 @@ export default function CarritoPage() {
 
     0
 
+  )
+
+  const hayCantidadSobreStock = items.some(item =>
+    item.stock !== undefined && Number.isFinite(item.stock) && item.cantidad > Math.floor(item.stock)
   )
 
   useEffect(() => {
@@ -125,7 +133,7 @@ export default function CarritoPage() {
   }, [])
 
   async function pagar() {
-    if (enCurso.current || items.length === 0 || !metodoPago || !modalidades?.autorizado || !modalidades[metodoPago]) return
+    if (enCurso.current || items.length === 0 || hayCantidadSobreStock || !metodoPago || !modalidades?.autorizado || !modalidades[metodoPago]) return
     enCurso.current = true
     setProcesando(true)
     try {
@@ -354,11 +362,17 @@ export default function CarritoPage() {
                       "
                     >
 
-                      <p className="text-gray-500">
-                        🔢 Cantidad:
-                        {' '}
-                        {item.cantidad}{item.unidad ? ` ${item.unidad}` : ''}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-gray-500">Cantidad{item.unidad ? ` (${item.unidad})` : ''}</p>
+                        <div className="flex items-center gap-3 rounded-xl bg-gray-100 p-1">
+                          <button type="button" aria-label={`Reducir cantidad de ${item.nombre}`} disabled={procesando || item.cantidad <= 1} onClick={() => setQuantity(item.id, item.cantidad - 1)} className="h-9 w-9 rounded-lg bg-white font-black shadow-sm disabled:opacity-40">−</button>
+                          <span aria-live="polite" className="min-w-8 text-center font-bold">{item.cantidad}</span>
+                          <button type="button" aria-label={`Aumentar cantidad de ${item.nombre}`} disabled={procesando || (item.stock !== undefined && Number.isFinite(item.stock) && item.cantidad >= Math.floor(item.stock))} onClick={() => setQuantity(item.id, item.cantidad + 1)} className="h-9 w-9 rounded-lg bg-white font-black shadow-sm disabled:opacity-40">+</button>
+                        </div>
+                      </div>
+                      {item.stock !== undefined && Number.isFinite(item.stock) && item.cantidad > Math.floor(item.stock) && (
+                        <p role="alert" className="text-sm font-semibold text-red-700">La cantidad supera el stock registrado. Redúcela para continuar.</p>
+                      )}
 
                     </div>
 
@@ -393,7 +407,8 @@ export default function CarritoPage() {
                 </div>
 
                 <button
-
+                  type="button"
+                  disabled={procesando}
                   onClick={() =>
                     removeItem(item.id)
                   }
@@ -403,6 +418,8 @@ export default function CarritoPage() {
                     mt-5
                     bg-red-500
                     hover:bg-red-600
+                    disabled:cursor-not-allowed
+                    disabled:opacity-50
                     text-white
                     py-3
                     rounded-2xl
@@ -464,6 +481,7 @@ export default function CarritoPage() {
               <p className="text-sm text-gray-500 mt-2">
                 El precio final se calcula al validar el pedido.
               </p>
+              {hayCantidadSobreStock && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">Hay cantidades superiores al stock guardado. Ajusta los artículos antes de formalizar el pedido.</p>}
               {errorModalidades && <p role="alert" className="text-red-700 mt-4">{errorModalidades}</p>}
               {cambioPrecio && (
                 <div role="alert" className="mt-4 border border-amber-500 rounded-xl p-3 text-sm">
@@ -503,7 +521,7 @@ export default function CarritoPage() {
                     {modalidades.contra_entrega && <option value="contra_entrega">Contra entrega</option>}
                     {modalidades.aplazado && <option value="aplazado">Pago aplazado</option>}
                   </select>
-                  <button onClick={pagar} disabled={!metodoPago || procesando}
+                  <button onClick={pagar} disabled={!metodoPago || procesando || hayCantidadSobreStock}
                     className="w-full mt-4 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white py-4 rounded-2xl font-black text-lg">
                     {procesando ? 'Validando pedido…' : 'Formalizar pedido'}
                   </button>

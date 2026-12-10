@@ -14,6 +14,8 @@ interface CartItem {
 
   cantidad: number
 
+  stock?: number
+
   unidad?: string
 
 }
@@ -23,6 +25,8 @@ interface CartStore {
   items: CartItem[]
 
   setItems: (items: CartItem[]) => void
+
+  setQuantity: (id: string, cantidad: number) => void
 
   addItem: (producto: any) => void
 
@@ -39,6 +43,17 @@ export const useCartStore = create<CartStore>()(
     (set) => ({
 
       items: [],
+
+      setQuantity: (id, cantidad) => set((state) => {
+        const item = state.items.find(actual => actual.id === id)
+        const nuevaCantidad = Math.floor(Number(cantidad))
+        if (!item || !Number.isSafeInteger(nuevaCantidad) || nuevaCantidad < 1) return state
+        const stockMaximo = item.stock !== undefined && Number.isFinite(item.stock) ? Math.floor(item.stock) : null
+        if (stockMaximo !== null && nuevaCantidad > stockMaximo) return state
+        return { items: state.items.map(actual => actual.id === id
+          ? { ...actual, cantidad: nuevaCantidad }
+          : actual) }
+      }),
 
       addItem: (producto) =>
 
@@ -75,6 +90,7 @@ export const useCartStore = create<CartStore>()(
                     ...item,
                     nombre: producto.nombre,
                     precio: producto.precio,
+                    stock: Number.isFinite(stockDisponible) ? stockDisponible : item.stock,
                     unidad: producto.unidad ?? item.unidad,
                     cantidad: item.cantidad + cantidadSolicitada
                   }
@@ -99,6 +115,8 @@ export const useCartStore = create<CartStore>()(
                 precio: producto.precio,
 
                 cantidad: producto.cantidad,
+
+                stock: Number.isFinite(stockDisponible) ? stockDisponible : undefined,
 
                 unidad: producto.unidad
 
@@ -149,17 +167,21 @@ setItems: (items) =>
             const nombre = typeof row.nombre === 'string' ? row.nombre : ''
             const precio = Number(row.precio)
             const cantidad = Number(row.cantidad)
+            const stock = row.stock === undefined || row.stock === null ? undefined : Number(row.stock)
             if (!id || !nombre || !Number.isFinite(precio) || precio <= 0
-              || !Number.isSafeInteger(cantidad) || cantidad < 1) continue
+              || !Number.isSafeInteger(cantidad) || cantidad < 1
+              || (stock !== undefined && (!Number.isFinite(stock) || stock < 0))) continue
             const existing = grouped.get(id)
             if (existing) {
               existing.cantidad += cantidad
+              if (stock !== undefined) existing.stock = stock
             } else {
               grouped.set(id, {
                 id,
                 nombre,
                 precio,
                 cantidad,
+                stock,
                 unidad: typeof row.unidad === 'string' ? row.unidad : undefined
               })
             }
