@@ -30,6 +30,7 @@ const linksAdmin: MenuLink[] = [
   { href: '/admin/home', label: 'Portada y campañas', icon: '🖼️' },
   { href: '/admin/pedidos', label: 'Gestión de pedidos', icon: '🧾' },
   { href: '/admin/tarifas', label: 'Tarifas de proveedor', icon: '💶' },
+  { href: '/admin/almacen/ubicaciones', label: 'Zonas y cámaras', icon: '🧊' },
   { href: '/almacen', label: 'Almacén', icon: '📦' },
   { href: '/almacen/picking', label: 'Preparación de pedidos', icon: '✅' }
 ]
