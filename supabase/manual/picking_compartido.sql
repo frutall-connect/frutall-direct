@@ -37,7 +37,7 @@ SET search_path = ''
 SET row_security = off
 AS $fn$
 BEGIN
-  IF public.frutall_rol_comercial() NOT IN ('admin', 'superadmin', 'almacen') THEN
+  IF COALESCE(public.frutall_rol_comercial(), '') NOT IN ('admin', 'superadmin', 'almacen') THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Rol no autorizado';
   END IF;
 
@@ -117,7 +117,7 @@ DECLARE
   v_preparado_at timestamptz;
 BEGIN
   v_rol := public.frutall_rol_comercial();
-  IF v_rol NOT IN ('admin', 'superadmin', 'almacen') THEN
+  IF COALESCE(v_rol, '') NOT IN ('admin', 'superadmin', 'almacen') THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Rol no autorizado';
   END IF;
   IF p_pedido_id IS NULL OR p_producto_id IS NULL OR p_preparado IS NULL THEN

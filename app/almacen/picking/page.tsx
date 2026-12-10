@@ -117,9 +117,17 @@ export default function PickingPage() {
   }, [productosFiltrados])
 
   const totalPreparados = productos.filter(producto => preparados[producto.clave]).length
-  const cantidadTotal = productos.reduce((total, producto) => total + producto.cantidad, 0)
-  const cantidadPreparada = productos.reduce((total, producto) => total + (preparados[producto.clave] ? producto.cantidad : 0), 0)
   const progreso = productos.length ? Math.round(totalPreparados / productos.length * 100) : 0
+  const resumenPedidos = useMemo(() => {
+    const resumen = new Map<string, { pedido_id: string; referencias: number; preparadas: number }>()
+    for (const producto of productos) {
+      const actual = resumen.get(producto.pedido_id) ?? { pedido_id: producto.pedido_id, referencias: 0, preparadas: 0 }
+      actual.referencias += 1
+      if (preparados[producto.clave]) actual.preparadas += 1
+      resumen.set(producto.pedido_id, actual)
+    }
+    return [...resumen.values()].sort((a, b) => a.pedido_id.localeCompare(b.pedido_id))
+  }, [productos, preparados])
 
   async function alternarPreparado(producto: ProductoPicking) {
     const siguiente = !preparados[producto.clave]
@@ -162,7 +170,7 @@ export default function PickingPage() {
           {[
             ['Pedidos en preparación', pedidosActivos.toLocaleString('es-ES'), <Warehouse key="warehouse" size={19} />],
             ['Referencias', productos.length.toLocaleString('es-ES'), <Package key="package" size={19} />],
-            ['Cantidades recogidas', `${cantidadPreparada.toLocaleString('es-ES')} / ${cantidadTotal.toLocaleString('es-ES')}`, <CheckCircle2 key="check" size={19} />],
+            ['Referencias recogidas', `${totalPreparados.toLocaleString('es-ES')} / ${productos.length.toLocaleString('es-ES')}`, <CheckCircle2 key="check" size={19} />],
             ['Avance del recorrido', `${progreso}%`, <MapPin key="map" size={19} />]
           ].map(([label, valor, icono]) => <article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center gap-2 text-emerald-800">{icono}<span className="text-sm text-slate-500">{label}</span></div><p className="mt-2 text-2xl font-black">{cargando ? '…' : valor}</p></article>)}
         </section>
@@ -175,7 +183,7 @@ export default function PickingPage() {
             <label className="inline-flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={soloPendientes} onChange={event => setSoloPendientes(event.currentTarget.checked)} className="h-4 w-4 accent-emerald-700" /> Mostrar solo pendientes</label>
           </div>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${progreso}%` }} /></div>
-          <p className="mt-2 text-xs text-slate-500">{totalPreparados} de {productos.length} referencias confirmadas · {cantidadPreparada.toLocaleString('es-ES')} cantidades recogidas</p>
+          <p className="mt-2 text-xs text-slate-500">{totalPreparados} de {productos.length} referencias confirmadas</p>
         </section>
 
         {cargando ? <div className="rounded-2xl bg-white p-12 text-center text-slate-500">Preparando la ruta de recogida…</div>
@@ -184,17 +192,34 @@ export default function PickingPage() {
               : <div className="space-y-5">
                 {gruposZona.map(grupo => {
                   const productosZona = grupo.ubicaciones.flatMap(([, filas]) => filas)
-                  const totalZona = productosZona.reduce((sum, producto) => sum + producto.cantidad, 0)
                   const referenciasZona = productosZona.length
                   const preparadasZona = productosZona.filter(producto => preparados[producto.clave]).length
                   return <section key={grupo.tipo} className="print-zone overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-emerald-50/70 px-4 py-3 sm:px-5"><div><h2 className="text-lg font-black">{grupo.tipo}</h2><p className="text-xs text-slate-600">{referenciasZona} referencias · {totalZona.toLocaleString('es-ES')} cantidades</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-800">{preparadasZona}/{referenciasZona} listas</span></header>
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-emerald-50/70 px-4 py-3 sm:px-5"><div><h2 className="text-lg font-black">{grupo.tipo}</h2><p className="text-xs text-slate-600">{referenciasZona} referencias</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-800">{preparadasZona}/{referenciasZona} listas</span></header>
                     <div className="divide-y divide-slate-100">{grupo.ubicaciones.map(([ubicacion, filas]) => <div key={ubicacion} className="p-4 sm:px-5"><div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-wide text-slate-500"><MapPin size={15} className="text-emerald-700" /> Ubicación {ubicacion}</div><div className="grid gap-2 md:grid-cols-2">{filas.map(producto => <label key={producto.clave} className={`print-card flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${preparados[producto.clave] ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50'}`}><span className="flex min-w-0 items-start gap-3"><input type="checkbox" checked={Boolean(preparados[producto.clave])} disabled={Boolean(guardando[producto.clave])} onChange={() => void alternarPreparado(producto)} className="mt-1 h-5 w-5 shrink-0 accent-emerald-700 disabled:opacity-50" /><span className="min-w-0"><span className={`block break-words font-bold ${preparados[producto.clave] ? 'text-emerald-900 line-through opacity-60' : ''}`}>{producto.nombre}</span><span className="mt-1 block text-xs text-slate-500">Pedido {producto.pedido_id.slice(0, 8)} · Ref. {producto.producto_id.slice(0, 8)}</span></span></span><span className="shrink-0 rounded-xl bg-emerald-700 px-3 py-2 text-lg font-black text-white">×{producto.cantidad}</span></label>)}</div></div>)}</div>
                   </section>
                 })}
               </div>}
 
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">El avance de recogida se guarda por producto y pedido para compartirlo entre operarios. No cambia el stock ni el estado del pedido; esos cambios siguen haciéndose desde el Panel de almacén.</p>
+        {resumenPedidos.length > 0 && <section className="print-zone rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Resumen de preparación por pedido">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div><h2 className="text-xl font-black">Control por pedido</h2><p className="mt-1 text-sm text-slate-600">Comprueba que todas las referencias estén recogidas antes de gestionar el envío.</p></div>
+            <Link href="/almacen" className="print-hidden rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold">Abrir panel de almacén</Link>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {resumenPedidos.map(pedido => {
+              const completo = pedido.preparadas === pedido.referencias
+              const avancePedido = pedido.referencias ? Math.round(pedido.preparadas / pedido.referencias * 100) : 0
+              return <article key={pedido.pedido_id} className="print-card rounded-xl border border-slate-200 p-3">
+                <div className="flex items-center justify-between gap-2"><h3 className="font-bold">Pedido {pedido.pedido_id.slice(0, 8)}</h3><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${completo ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>{completo ? 'Listo para revisar' : 'En preparación'}</span></div>
+                <p className="mt-2 text-sm text-slate-600">{pedido.preparadas} de {pedido.referencias} referencias recogidas</p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${completo ? 'bg-emerald-600' : 'bg-amber-500'}`} style={{ width: `${avancePedido}%` }} /></div>
+              </article>
+            })}
+          </div>
+        </section>}
+
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">El avance de recogida se guarda por producto y pedido para compartirlo entre operarios. No cambia el stock ni el estado del pedido; los pedidos completos quedan señalados para revisión en el Panel de almacén.</p>
       </div>
     </main>
     <style>{`@media print { body { background: white !important; } main { min-height: 0 !important; padding: 0 !important; } .print-hidden { display: none !important; } .print-zone { break-inside: auto; page-break-inside: auto; box-shadow: none !important; border-color: #9ca3af !important; } .print-card { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; } .print-zone + .print-zone { break-before: page; page-break-before: always; } }`}</style>
