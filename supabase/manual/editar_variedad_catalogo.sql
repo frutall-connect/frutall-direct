@@ -58,7 +58,7 @@ BEGIN
 
   -- Renombres posteriores: reemplaza el nombre antiguo solo cuando aparece
   -- en el título guardado del producto; conserva cualquier texto adicional.
-  -- Reparación del caso ya guardado: Ajo/Ajo tierno o ajoete -> ... ajete.
+  -- Reparación del caso ya guardado para la variedad «Tierno o Ajete» de Ajo.
   UPDATE public.productos AS producto
   SET nombre = CASE
     WHEN v_nombre_anterior <> v_nombre
@@ -72,7 +72,7 @@ BEGIN
       pg_catalog.strpos(pg_catalog.lower(producto.nombre), pg_catalog.lower(v_nombre_anterior))
         + pg_catalog.char_length(v_nombre_anterior)
     )
-    ELSE pg_catalog.regexp_replace(producto.nombre, 'ajoete', 'ajete', 'gi')
+    ELSE pg_catalog.regexp_replace(producto.nombre, 'ajoete', 'Ajete', 'gi')
   END
   FROM public.productos_base AS producto_base
   WHERE producto.variedad_id = p_variedad_id
@@ -85,7 +85,7 @@ BEGIN
       )
       OR (
         pg_catalog.lower(pg_catalog.btrim(producto_base.nombre)) = 'ajo'
-        AND pg_catalog.lower(v_nombre) = 'ajo tierno o ajete'
+        AND pg_catalog.lower(v_nombre) LIKE '%ajete%'
         AND producto.nombre ~* 'ajoete'
       )
     );
