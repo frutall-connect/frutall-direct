@@ -38,14 +38,15 @@ export default function TarifasPage() {
 
     const { data, error } = await supabase.rpc('frutall_tarifas_proveedor_admin')
 
-    if (error || !Array.isArray(data)) {
+    if (error) {
       console.error('No se pudieron leer las tarifas de proveedor', error)
       setTarifas([])
-      setErrorCarga(error?.code === '42883'
-        ? 'Falta instalar en Supabase la función segura de lectura de tarifas. Ejecuta el SQL incluido en el paquete.'
-        : error?.code === '42501'
-          ? 'Tu sesión no tiene un rol autorizado para leer tarifas de proveedor.'
-          : 'No se pudieron leer las tarifas de proveedor. Comprueba la conexión e inténtalo de nuevo.')
+      const detalle = [error.code ? `Código ${error.code}` : '', error.message || ''].filter(Boolean).join(' — ')
+      setErrorCarga(`No se pudieron leer las tarifas de proveedor.${detalle ? ` Detalle técnico: ${detalle}` : ' Comprueba la conexión e inténtalo de nuevo.'}`)
+    } else if (!Array.isArray(data)) {
+      console.error('La función de tarifas devolvió un formato inesperado', data)
+      setTarifas([])
+      setErrorCarga('La API no devolvió la lista de tarifas esperada. Comprueba que la app apunta al proyecto Supabase correcto.')
     } else {
       setTarifas(data || [])
     }
