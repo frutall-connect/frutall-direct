@@ -16,6 +16,7 @@ import { supabase }
 import { validarPerfilAntesDePedido } from './validarPerfilPedido'
 
 type MetodoPago = 'tarjeta' | 'contra_entrega' | 'aplazado'
+type DireccionEntrega = { id: string; alias: string; direccion: string; codigo_postal: string; localidad: string; provincia: string; pais: string; indicaciones: string; predeterminada: boolean }
 type Modalidades = {
   autorizado: boolean
   tarjeta: boolean
@@ -47,6 +48,10 @@ export default function CarritoPage() {
   const importeConfirmado = useRef<number | null>(null)
   const reintentoPrecio = useRef(false)
   const [cambioPrecio, setCambioPrecio] = useState<{ anterior: number; nuevo: number } | null>(null)
+  const [direccionesEntrega, setDireccionesEntrega] = useState<DireccionEntrega[]>([])
+  const [direccionEntregaId, setDireccionEntregaId] = useState('')
+  const [cargandoDirecciones, setCargandoDirecciones] = useState(true)
+  const [errorDirecciones, setErrorDirecciones] = useState('')
 
   const items = useCartStore(
     (state) => state.items
@@ -132,8 +137,31 @@ export default function CarritoPage() {
     return () => { activo = false }
   }, [])
 
+  useEffect(() => {
+    let activo = true
+    async function cargarDireccionesEntrega() {
+      const { data, error } = await supabase.rpc('frutall_cuenta_empresa')
+      if (!activo) return
+      if (error || !data || typeof data !== 'object') {
+        setErrorDirecciones('No se pudieron cargar las direcciones. Actualiza la app y guarda al menos una en Cuenta.')
+        setCargandoDirecciones(false)
+        return
+      }
+      const filas = (data as { direcciones?: unknown }).direcciones
+      const direcciones = Array.isArray(filas) ? filas as DireccionEntrega[] : []
+      setDireccionesEntrega(direcciones)
+      setDireccionEntregaId(actual => direcciones.some(item => item.id === actual)
+        ? actual
+        : direcciones.find(item => item.predeterminada)?.id || direcciones[0]?.id || '')
+      setErrorDirecciones('')
+      setCargandoDirecciones(false)
+    }
+    void cargarDireccionesEntrega()
+    return () => { activo = false }
+  }, [])
+
   async function pagar() {
-    if (enCurso.current || items.length === 0 || hayCantidadSobreStock || !metodoPago || !modalidades?.autorizado || !modalidades[metodoPago]) return
+    if (enCurso.current || items.length === 0 || hayCantidadSobreStock || !metodoPago || !direccionEntregaId || !modalidades?.autorizado || !modalidades[metodoPago]) return
     enCurso.current = true
     setProcesando(true)
     try {
@@ -157,7 +185,7 @@ export default function CarritoPage() {
         cantidades.set(item.id, (cantidades.get(item.id) ?? 0) + item.cantidad)
       }
       const lineas = Array.from(cantidades, ([producto_id, cantidad]) => ({ producto_id, cantidad }))
-      const contenido = JSON.stringify({ usuario: validacion.usuarioId, metodoPago, lineas })
+      const contenido = JSON.stringify({ usuario: validacion.usuarioId, metodoPago, direccionEntregaId, lineas })
       const almacenada = sessionStorage.getItem('frutall-solicitud-pedido')
       const anterior: unknown = almacenada ? JSON.parse(almacenada) : null
       const registro = anterior && typeof anterior === 'object'
@@ -169,11 +197,12 @@ export default function CarritoPage() {
 
       const aceptadoCents = importeConfirmado.current
         ?? items.reduce((acc, item) => acc + Math.round(item.precio * 100) * item.cantidad, 0)
-      const { data: pedido, error } = await supabase.rpc('frutall_crear_pedido', {
+      const { data: pedido, error } = await supabase.rpc('frutall_crear_pedido_con_entrega', {
         p_solicitud_id: registro.id,
         p_metodo_pago: metodoPago,
         p_lineas: lineas,
-        p_total_aceptado_cents: aceptadoCents
+        p_total_aceptado_cents: aceptadoCents,
+        p_direccion_entrega_id: direccionEntregaId
       })
       if (!error && pedido?.ok === false && pedido.code === 'price_changed'
         && Number.isSafeInteger(pedido.total_cents) && pedido.total_cents > 0) {
@@ -483,6 +512,14 @@ export default function CarritoPage() {
               </p>
               {hayCantidadSobreStock && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">Hay cantidades superiores al stock guardado. Ajusta los artículos antes de formalizar el pedido.</p>}
               {errorModalidades && <p role="alert" className="text-red-700 mt-4">{errorModalidades}</p>}
+              <label htmlFor="direccion-entrega-pedido" className="mt-4 block font-bold">Dirección de entrega</label>
+              {errorDirecciones && <p role="alert" className="mt-2 text-sm text-red-700">{errorDirecciones} <a href="/cuenta" className="font-bold underline">Gestionar direcciones</a></p>}
+              <select id="direccion-entrega-pedido" value={direccionEntregaId} onChange={event => setDireccionEntregaId(event.currentTarget.value)} disabled={procesando || cargandoDirecciones || !direccionesEntrega.length} className="mt-2 w-full rounded-xl border bg-white p-3 disabled:opacity-60">
+                <option value="">{cargandoDirecciones ? 'Cargando direcciones…' : 'Selecciona un establecimiento'}</option>
+                {direccionesEntrega.map(direccion => <option key={direccion.id} value={direccion.id}>{direccion.alias}{direccion.predeterminada ? ' · Principal' : ''} — {[direccion.direccion, direccion.localidad].filter(Boolean).join(', ')}</option>)}
+              </select>
+              {!cargandoDirecciones && !errorDirecciones && !direccionesEntrega.length && <p className="mt-2 text-sm text-amber-900">Añade una dirección de entrega en <a href="/cuenta" className="font-bold underline">Mi Cuenta</a> para continuar.</p>}
+              {direccionEntregaId && direccionesEntrega.find(direccion => direccion.id === direccionEntregaId)?.indicaciones && <p className="mt-2 text-sm text-gray-600">Indicaciones: {direccionesEntrega.find(direccion => direccion.id === direccionEntregaId)?.indicaciones}</p>}
               {cambioPrecio && (
                 <div role="alert" className="mt-4 border border-amber-500 rounded-xl p-3 text-sm">
                   <p>
@@ -521,7 +558,7 @@ export default function CarritoPage() {
                     {modalidades.contra_entrega && <option value="contra_entrega">Contra entrega</option>}
                     {modalidades.aplazado && <option value="aplazado">Pago aplazado</option>}
                   </select>
-                  <button onClick={pagar} disabled={!metodoPago || procesando || hayCantidadSobreStock}
+                  <button onClick={pagar} disabled={!metodoPago || !direccionEntregaId || cargandoDirecciones || procesando || hayCantidadSobreStock}
                     className="w-full mt-4 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white py-4 rounded-2xl font-black text-lg">
                     {procesando ? 'Validando pedido…' : 'Formalizar pedido'}
                   </button>

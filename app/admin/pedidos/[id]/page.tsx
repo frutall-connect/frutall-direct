@@ -159,6 +159,17 @@ export default function PedidoDetallePage() {
 
       <div className="mt-6 space-y-4">
 
+        {pedido.direccion_entrega_snapshot && (
+          <section className="rounded-3xl border border-emerald-100 bg-emerald-50 p-6">
+            <h2 className="text-xl font-black">Destino de entrega guardado con el pedido</h2>
+            <p className="mt-2 font-bold">{pedido.direccion_entrega_snapshot.alias}</p>
+            <p>{pedido.direccion_entrega_snapshot.direccion}</p>
+            <p>{[pedido.direccion_entrega_snapshot.codigo_postal, pedido.direccion_entrega_snapshot.localidad, pedido.direccion_entrega_snapshot.provincia, pedido.direccion_entrega_snapshot.pais].filter(Boolean).join(', ')}</p>
+            {pedido.direccion_entrega_snapshot.indicaciones && <p className="mt-2 text-sm"><strong>Indicaciones:</strong> {pedido.direccion_entrega_snapshot.indicaciones}</p>}
+            {pedido.datos_fiscales_snapshot && <div className="mt-4 border-t border-emerald-200 pt-3 text-sm"><p><strong>Nombre fiscal:</strong> {pedido.datos_fiscales_snapshot.nombre_fiscal}</p><p><strong>Nombre comercial:</strong> {pedido.datos_fiscales_snapshot.nombre_comercial || '—'}</p><p><strong>NIF/CIF:</strong> {pedido.datos_fiscales_snapshot.nif_cif}</p><p><strong>Dirección fiscal:</strong> {pedido.datos_fiscales_snapshot.direccion_fiscal}</p></div>}
+          </section>
+        )}
+
         {lineas.map((linea) => (
 
           <div

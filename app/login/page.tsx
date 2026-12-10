@@ -183,12 +183,12 @@ export default function LoginPage() {
           {modoRegistro && (
 
             <>
-              <p className="text-sm text-gray-500">Todos los datos comerciales son obligatorios.</p>
+              <p className="text-sm text-gray-500">Necesitamos estos datos para abrir tu cuenta. Después podrás completar por separado los datos fiscales y añadir uno o varios establecimientos de entrega.</p>
 
               <input
                 type="text"
-                placeholder="Empresa"
-                aria-label="Empresa o razón social, obligatorio"
+                placeholder="Nombre comercial o de empresa"
+                aria-label="Nombre comercial o de empresa, obligatorio"
                 required
                 value={empresa}
                 onChange={(e) =>
@@ -244,8 +244,8 @@ export default function LoginPage() {
 
               <input
                 type="text"
-                placeholder="Dirección"
-                aria-label="Dirección, obligatorio"
+                placeholder="Dirección fiscal o principal"
+                aria-label="Dirección fiscal o principal, obligatorio"
                 required
                 value={direccion}
                 onChange={(e) =>
@@ -263,8 +263,8 @@ export default function LoginPage() {
 
               <input
                 type="text"
-                placeholder="CIF / NIF"
-                aria-label="CIF o NIF, obligatorio"
+                placeholder="NIF/CIF para facturación"
+                aria-label="NIF o CIF para facturación, obligatorio"
                 required
                 value={cif}
                 onChange={(e) =>

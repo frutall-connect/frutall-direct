@@ -215,6 +215,13 @@ export default function AlbaranPDF({
     usuario_id: string
     estado?: string | null
     total?: number | null
+    direccion_entrega_snapshot?: {
+      alias?: string | null; direccion?: string | null; codigo_postal?: string | null
+      localidad?: string | null; provincia?: string | null; pais?: string | null; indicaciones?: string | null
+    } | null
+    datos_fiscales_snapshot?: {
+      nombre_fiscal?: string | null; nombre_comercial?: string | null; nif_cif?: string | null; direccion_fiscal?: string | null
+    } | null
     lineas_pedido?: {
       nombre_producto?: string | null
       cantidad?: number | null
@@ -224,8 +231,9 @@ export default function AlbaranPDF({
   }
   cliente: { empresa: string | null; contacto: string | null } | null
 }) {
-  const empresa = cliente?.empresa?.trim()
+  const empresa = pedido.datos_fiscales_snapshot?.nombre_fiscal?.trim() || cliente?.empresa?.trim()
   const contacto = cliente?.contacto?.trim()
+  const nombreComercial = pedido.datos_fiscales_snapshot?.nombre_comercial?.trim() || cliente?.empresa?.trim()
 
   function formatPrecio(value: unknown) {
     const isNumericString = typeof value === 'string'
@@ -326,6 +334,9 @@ export default function AlbaranPDF({
   }}
 >
   {empresa && contacto ? `${contacto}\n` : ''}
+  {nombreComercial && nombreComercial !== empresa ? `Nombre comercial: ${nombreComercial}\n` : ''}
+  {pedido.datos_fiscales_snapshot?.nif_cif ? `NIF/CIF: ${pedido.datos_fiscales_snapshot.nif_cif}\n` : ''}
+  {pedido.datos_fiscales_snapshot?.direccion_fiscal ? `Dirección fiscal: ${pedido.datos_fiscales_snapshot.direccion_fiscal}\n` : ''}
   Pedido asociado:{'\n'}
   {pedido.id}
 </Text>
@@ -361,6 +372,23 @@ export default function AlbaranPDF({
           </View>
 
         </View>
+
+        {pedido.direccion_entrega_snapshot && (
+          <View style={styles.sectionRow}>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>DIRECCIÓN DE ENTREGA</Text>
+              <Text style={{ fontSize: 13, fontWeight: 'bold', marginBottom: 4 }}>
+                {pedido.direccion_entrega_snapshot.alias || 'Establecimiento'}
+              </Text>
+              <Text style={{ fontSize: 11, lineHeight: 1.5 }}>
+                {pedido.direccion_entrega_snapshot.direccion}{'\n'}
+                {[pedido.direccion_entrega_snapshot.codigo_postal, pedido.direccion_entrega_snapshot.localidad,
+                  pedido.direccion_entrega_snapshot.provincia, pedido.direccion_entrega_snapshot.pais].filter(Boolean).join(', ')}
+                {pedido.direccion_entrega_snapshot.indicaciones ? `\nIndicaciones: ${pedido.direccion_entrega_snapshot.indicaciones}` : ''}
+              </Text>
+            </View>
+          </View>
+        )}
 
         {/* TABLA */}
 
