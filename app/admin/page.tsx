@@ -35,6 +35,12 @@ export default function AdminPage() {
     },
 
     {
+      titulo: 'Clientes y precios personalizados',
+      href: '/admin/clientes',
+      emoji: '👥'
+    },
+
+    {
       titulo: 'Pedidos',
       href: '/admin/pedidos',
       emoji: '🛒'
