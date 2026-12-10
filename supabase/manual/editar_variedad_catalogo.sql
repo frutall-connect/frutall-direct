@@ -98,3 +98,71 @@ REVOKE ALL ON FUNCTION public.frutall_admin_actualizar_variedad(uuid, text)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.frutall_admin_actualizar_variedad(uuid, text)
   TO authenticated;
+
+-- Guarda equivalencias de proveedor sin abrir INSERT directo en la tabla.
+CREATE OR REPLACE FUNCTION public.frutall_admin_guardar_alias_variedad(
+  p_variedad_id uuid,
+  p_alias text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+SET row_security = off
+AS $fn$
+DECLARE
+  v_rol text;
+  v_alias text := pg_catalog.btrim(COALESCE(p_alias, ''));
+  v_producto_base_id uuid;
+BEGIN
+  v_rol := pg_catalog.lower(pg_catalog.btrim(public.frutall_rol_comercial()));
+  IF v_rol NOT IN ('admin', 'superadmin') THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Rol no autorizado para guardar equivalencias';
+  END IF;
+
+  IF p_variedad_id IS NULL OR pg_catalog.char_length(v_alias) < 2 OR pg_catalog.char_length(v_alias) > 100 THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Variedad o equivalencia no válida';
+  END IF;
+
+  SELECT variedad.producto_base_id
+    INTO v_producto_base_id
+  FROM public.variedades_producto AS variedad
+  WHERE variedad.id = p_variedad_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'No se encontró la variedad indicada';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.aliases_producto AS alias_existente
+    JOIN public.variedades_producto AS variedad_existente
+      ON variedad_existente.id = alias_existente.variedad_id
+    WHERE pg_catalog.lower(pg_catalog.btrim(alias_existente.alias)) = pg_catalog.lower(v_alias)
+      AND variedad_existente.producto_base_id IS NOT DISTINCT FROM v_producto_base_id
+      AND alias_existente.variedad_id <> p_variedad_id
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE = '23505', MESSAGE = 'Esa equivalencia ya apunta a otra variedad del mismo producto';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.aliases_producto AS alias_existente
+    WHERE alias_existente.variedad_id = p_variedad_id
+      AND pg_catalog.lower(pg_catalog.btrim(alias_existente.alias)) = pg_catalog.lower(v_alias)
+  ) THEN
+    INSERT INTO public.aliases_producto (alias, variedad_id)
+    VALUES (v_alias, p_variedad_id);
+  END IF;
+
+  RETURN true;
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.frutall_admin_guardar_alias_variedad(uuid, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.frutall_admin_guardar_alias_variedad(uuid, text)
+  TO authenticated;
+
+NOTIFY pgrst, 'reload schema';

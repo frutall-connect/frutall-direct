@@ -13,12 +13,20 @@ type Variedad = {
   productos_base?: { nombre?: string | null } | null
 }
 
+type AliasVariedad = {
+  alias: string
+  variedad_id: string
+}
+
 export default function AdminVariedadesPage() {
   const [variedades, setVariedades] = useState<Variedad[]>([])
+  const [aliases, setAliases] = useState<AliasVariedad[]>([])
   const [busqueda, setBusqueda] = useState('')
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [nombreEditado, setNombreEditado] = useState('')
+  const [aliasNuevo, setAliasNuevo] = useState<Record<string, string>>({})
   const [guardandoId, setGuardandoId] = useState<string | null>(null)
+  const [guardandoAliasId, setGuardandoAliasId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
 
@@ -27,34 +35,50 @@ export default function AdminVariedadesPage() {
   }, [])
 
   async function cargar() {
-    const { data, error: errorCarga } = await supabase
-      .from('variedades_producto')
-      .select(`
-        *,
-        productos_base (
-          nombre
-        )
-      `)
-      .order('nombre')
+    const [variedadesResult, aliasesResult] = await Promise.all([
+      supabase
+        .from('variedades_producto')
+        .select(`
+          *,
+          productos_base (
+            nombre
+          )
+        `)
+        .order('nombre'),
+      supabase
+        .from('aliases_producto')
+        .select('alias, variedad_id')
+        .order('alias'),
+    ])
 
-    if (errorCarga) {
-      console.error('No se pudieron cargar las variedades', errorCarga)
-      setError(`No se pudieron cargar las variedades: ${errorCarga.message}`)
+    if (variedadesResult.error) {
+      console.error('No se pudieron cargar las variedades', variedadesResult.error)
+      setError(`No se pudieron cargar las variedades: ${variedadesResult.error.message}`)
       return
     }
 
-    setVariedades((data || []) as Variedad[])
+    setVariedades((variedadesResult.data || []) as Variedad[])
+
+    if (aliasesResult.error) {
+      console.error('No se pudieron cargar las equivalencias de proveedor', aliasesResult.error)
+      setError(`Se cargaron las variedades, pero no las equivalencias: ${aliasesResult.error.message}`)
+    } else {
+      setAliases((aliasesResult.data || []) as AliasVariedad[])
+    }
   }
 
   const variedadesFiltradas = useMemo(() => {
     const termino = busqueda.trim().toLocaleLowerCase('es-ES')
     if (!termino) return variedades
     return variedades.filter(variedad =>
-      `${variedad.nombre} ${variedad.productos_base?.nombre || ''}`
+      `${variedad.nombre} ${variedad.productos_base?.nombre || ''} ${aliases
+        .filter(item => item.variedad_id === variedad.id)
+        .map(item => item.alias)
+        .join(' ')}`
         .toLocaleLowerCase('es-ES')
         .includes(termino)
     )
-  }, [busqueda, variedades])
+  }, [aliases, busqueda, variedades])
 
   function iniciarEdicion(variedad: Variedad) {
     setEditandoId(variedad.id)
@@ -102,6 +126,37 @@ export default function AdminVariedadesPage() {
     setAviso(`Variedad guardada. Se sincronizaron los nombres de los productos vinculados cuando correspondía.`)
   }
 
+  async function guardarAlias(variedad: Variedad) {
+    const alias = (aliasNuevo[variedad.id] || '').trim()
+    if (alias.length < 2 || alias.length > 100) {
+      setError('La equivalencia debe tener entre 2 y 100 caracteres.')
+      return
+    }
+
+    setGuardandoAliasId(variedad.id)
+    setError('')
+    setAviso('')
+
+    const { error: errorAlias } = await supabase.rpc('frutall_admin_guardar_alias_variedad', {
+      p_variedad_id: variedad.id,
+      p_alias: alias,
+    })
+
+    setGuardandoAliasId(null)
+    if (errorAlias) {
+      console.error('No se pudo guardar la equivalencia', errorAlias)
+      setError(`No se pudo guardar la equivalencia: ${errorAlias.message}`)
+      return
+    }
+
+    setAliases(actuales => actuales.some(item =>
+      item.variedad_id === variedad.id
+      && item.alias.trim().toLocaleLowerCase('es-ES') === alias.toLocaleLowerCase('es-ES')
+    ) ? actuales : [...actuales, { alias, variedad_id: variedad.id }])
+    setAliasNuevo(actual => ({ ...actual, [variedad.id]: '' }))
+    setAviso(`Equivalencia «${alias}» asociada a ${variedad.nombre}. El importador la usará en futuras tarifas.`)
+  }
+
   function generarPrompt(variedad: Variedad) {
     return `Ultra realistic studio product photo of ${variedad.nombre} ${variedad.productos_base?.nombre || ''}, white seamless background, premium grocery ecommerce style, soft shadow, centered composition, high detail, fresh organic appearance`
   }
@@ -132,6 +187,7 @@ export default function AdminVariedadesPage() {
           {variedadesFiltradas.map(variedad => {
             const estaEditando = editandoId === variedad.id
             const guardando = guardandoId === variedad.id
+            const aliasesVariedad = aliases.filter(item => item.variedad_id === variedad.id)
 
             return (
               <article key={variedad.id} className="flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-lg sm:flex-row sm:items-center">
@@ -161,6 +217,52 @@ export default function AdminVariedadesPage() {
                     <h2 className="break-words text-2xl font-black">{variedad.nombre}</h2>
                   )}
                   <p className="mt-1 text-slate-500">{variedad.productos_base?.nombre || 'Producto base sin indicar'}</p>
+
+                  <details className="mt-4 rounded-xl bg-slate-50 p-3">
+                    <summary className="cursor-pointer font-semibold text-slate-700">
+                      Equivalencias de proveedor ({aliasesVariedad.length})
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      <p className="text-sm text-slate-600">
+                        Guarda aquí otros nombres con los que el proveedor identifica esta variedad.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {aliasesVariedad.map(item => (
+                          <span key={`${item.variedad_id}-${item.alias}`} className="rounded-full bg-white px-3 py-1 text-sm text-slate-700">
+                            {item.alias}
+                          </span>
+                        ))}
+                        {aliasesVariedad.length === 0 && (
+                          <span className="text-sm text-slate-500">Todavía no hay equivalencias guardadas.</span>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <label className="sr-only" htmlFor={`alias-${variedad.id}`}>Nueva equivalencia para {variedad.nombre}</label>
+                        <input
+                          id={`alias-${variedad.id}`}
+                          value={aliasNuevo[variedad.id] || ''}
+                          onChange={event => setAliasNuevo(actual => ({ ...actual, [variedad.id]: event.currentTarget.value }))}
+                          onKeyDown={event => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault()
+                              void guardarAlias(variedad)
+                            }
+                          }}
+                          maxLength={100}
+                          placeholder="Ej.: nombre usado por el proveedor"
+                          className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void guardarAlias(variedad)}
+                          disabled={guardandoAliasId === variedad.id}
+                          className="rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                        >
+                          {guardandoAliasId === variedad.id ? 'Guardando…' : 'Guardar equivalencia'}
+                        </button>
+                      </div>
+                    </div>
+                  </details>
 
                   {estaEditando ? (
                     <div className="mt-3 flex flex-wrap gap-2">

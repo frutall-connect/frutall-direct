@@ -13,6 +13,20 @@ import {
 
 import AdminGuard from '@/components/auth/AdminGuard'
 
+function esLineaTarifaCompleta(item: TarifaPreview) {
+  const precio = Number(item.precio.replace(',', '.'))
+
+  return (
+    item.motivos_revision.length === 0 &&
+    Boolean(item.producto_base_id) &&
+    Boolean(item.variedad_id) &&
+    Boolean(item.formato_id) &&
+    Number.isFinite(precio) &&
+    precio > 0 &&
+    !item.texto_no_resuelto
+  )
+}
+
 export default function ImportarTarifaPage() {
   const [texto, setTexto] = useState('')
 
@@ -50,17 +64,7 @@ export default function ImportarTarifaPage() {
       return
     }
 
-    const lineasGuardables = resultado.filter((item) => {
-      const precio = Number(
-        item.precio.replace(',', '.')
-      )
-
-      return (
-        Boolean(item.producto_base_id) &&
-        Number.isFinite(precio) &&
-        precio > 0
-      )
-    })
+    const lineasGuardables = resultado.filter(esLineaTarifaCompleta)
 
     if (lineasGuardables.length === 0) {
       alert(
@@ -233,8 +237,9 @@ export default function ImportarTarifaPage() {
       guardadas += 1
     }
 
+    const omitidasPorRevision = resultado.length - lineasGuardables.length
     alert(
-      `Importación completada. Líneas guardadas: ${guardadas}.`
+      `Importación completada. Líneas guardadas: ${guardadas}. Líneas omitidas por revisión: ${omitidasPorRevision}.`
     )
   } catch (error) {
     console.error(
@@ -380,21 +385,7 @@ const productosBaseConPrioridad = (productosBase || []).map(
     resultado.length === 0 ||
     !proveedor.trim() ||
     !fechaTarifa ||
-    !resultado.some((item) => {
-      const precio = Number(
-        item.precio.replace(',', '.')
-      )
-
-      return (
-        item.motivos_revision.length === 0 &&
-        Boolean(item.producto_base_id) &&
-        Boolean(item.variedad_id) &&
-        Boolean(item.formato_id) &&
-        Number.isFinite(precio) &&
-        precio > 0 &&
-        !item.texto_no_resuelto
-      )
-    })
+    !resultado.some(esLineaTarifaCompleta)
 
   return (
     <AdminGuard allow={['admin', 'superadmin']}>
@@ -517,6 +508,18 @@ KUMATO 6KG 18,40
                 shadow-lg
               "
             >
+              <p
+                className={`mb-3 inline-flex rounded-full px-3 py-1 text-sm font-bold ${
+                  esLineaTarifaCompleta(item)
+                    ? 'bg-green-50 text-green-800'
+                    : 'bg-amber-50 text-amber-800'
+                }`}
+              >
+                {esLineaTarifaCompleta(item)
+                  ? '✓ Se guardará'
+                  : 'Pendiente: no se guardará hasta resolverla'}
+              </p>
+
               <p className="font-bold">
                 Línea original:{' '}
                 {item.linea_original}
