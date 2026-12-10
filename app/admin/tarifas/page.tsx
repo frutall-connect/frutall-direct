@@ -20,6 +20,10 @@ export default function TarifasPage() {
 
   const [tarifas, setTarifas] =
     useState<any[]>([])
+  const [cargando, setCargando] =
+    useState(true)
+  const [errorCarga, setErrorCarga] =
+    useState('')
 
   useEffect(() => {
 
@@ -29,7 +33,10 @@ export default function TarifasPage() {
 
   async function cargar() {
 
-    const { data } =
+    setCargando(true)
+    setErrorCarga('')
+
+    const { data, error } =
       await supabase
 
         .from(
@@ -45,7 +52,14 @@ export default function TarifasPage() {
           }
         )
 
-    setTarifas(data || [])
+    if (error) {
+      console.error('No se pudieron leer las tarifas de proveedor', error)
+      setTarifas([])
+      setErrorCarga('No se pudieron leer las tarifas. El acceso de tu rol ya está autorizado; revisa los permisos de lectura de tarifas_proveedor en Supabase.')
+    } else {
+      setTarifas(data || [])
+    }
+    setCargando(false)
 
   }
 
@@ -54,6 +68,7 @@ export default function TarifasPage() {
     <AdminGuard
       allow={[
         'admin',
+        'superadmin',
         'almacen'
       ]}
     >
@@ -77,6 +92,10 @@ export default function TarifasPage() {
         Tarifas importadas
 
       </h1>
+
+      {errorCarga && <p role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">{errorCarga}</p>}
+
+      {cargando && <p role="status" className="mb-6 text-slate-500">Cargando tarifas…</p>}
 
       <div
         className="
@@ -136,6 +155,10 @@ export default function TarifasPage() {
             </div>
 
           )
+        )}
+
+        {!cargando && !errorCarga && tarifas.length === 0 && (
+          <p className="rounded-2xl bg-gray-50 p-6 text-gray-600">Todavía no hay tarifas de proveedor importadas.</p>
         )}
 
       </div>
