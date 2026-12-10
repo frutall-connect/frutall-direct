@@ -1,256 +1,181 @@
 'use client'
 
-import { useEffect, useState }
-  from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { CheckCircle2, MapPin, Package, RefreshCw, Warehouse } from 'lucide-react'
+import BottomNav from '@/components/layout/BottomNav'
+import { supabase } from '@/lib/supabaseClient'
 
-import BottomNav
-  from '@/components/layout/BottomNav'
-
-import { supabase }
-  from '@/lib/supabaseClient'
-
-export default function PickingPage() {
-
-  const [productos, setProductos] =
-    useState<{ nombre: string; cantidad: number; ubicacion: string; tipo: string }[]>([])
-
-  const [preparados, setPreparados] =
-  useState<Record<string, boolean>>({})
-
-  const [errorPicking, setErrorPicking] = useState('')
-
-  useEffect(() => {
-    type Ubicacion = { codigo?: string; tipo?: string }
-    async function cargarPicking() {
-      const { data, error } = await supabase.rpc('frutall_picking_autorizado')
-      if (error || !Array.isArray(data)) {
-        console.error(error)
-        setErrorPicking('No se pudieron consultar los pedidos autorizados para preparación.')
-        return
-      }
-      const autorizados = data as { producto_id: string; nombre: string; cantidad: number }[]
-      const ubicaciones = new Map<string, Ubicacion>()
-      if (autorizados.length > 0) {
-        const { data: filas, error: errorUbicaciones } = await supabase
-          .from('productos')
-          .select('id, ubicaciones ( codigo, tipo )')
-          .in('id', autorizados.map((p) => p.producto_id))
-        if (errorUbicaciones) console.error(errorUbicaciones)
-        for (const fila of (filas ?? []) as unknown as { id: string; ubicaciones: Ubicacion | Ubicacion[] | null }[]) {
-          const u = Array.isArray(fila.ubicaciones) ? fila.ubicaciones[0] : fila.ubicaciones
-          if (u) ubicaciones.set(fila.id, u)
-        }
-      }
-      const agrupado = new Map<string, { nombre: string; cantidad: number; ubicacion: string; tipo: string }>()
-      for (const p of autorizados) {
-        const u = ubicaciones.get(p.producto_id)
-        const actual = agrupado.get(p.nombre)
-        if (actual) actual.cantidad += Number(p.cantidad)
-        else agrupado.set(p.nombre, {
-          nombre: p.nombre,
-          cantidad: Number(p.cantidad),
-          ubicacion: u?.codigo || 'SIN UBICACIÓN',
-          tipo: u?.tipo || ''
-        })
-      }
-      setErrorPicking('')
-      setProductos([...agrupado.values()].sort((a, b) => a.ubicacion.localeCompare(b.ubicacion)))
-    }
-    void cargarPicking()
-  }, [])
-
-function togglePreparado(
+type Ubicacion = { codigo?: string; tipo?: string }
+type ProductoPicking = {
+  clave: string
+  producto_id: string
   nombre: string
-) {
-
-  setPreparados({
-
-    ...preparados,
-
-    [nombre]:
-      !preparados[nombre]
-
-  })
-
+  cantidad: number
+  ubicacion: string
+  tipo: string
 }
 
-  return (
+const comparadorNatural = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
 
-    <>
+export default function PickingPage() {
+  const [productos, setProductos] = useState<ProductoPicking[]>([])
+  const [preparados, setPreparados] = useState<Record<string, boolean>>({})
+  const [errorPicking, setErrorPicking] = useState('')
+  const [cargando, setCargando] = useState(true)
+  const [actualizando, setActualizando] = useState(false)
+  const [pedidosActivos, setPedidosActivos] = useState(0)
+  const [zonaActiva, setZonaActiva] = useState('Todas')
+  const [soloPendientes, setSoloPendientes] = useState(false)
 
-      <main
-        className="
-          min-h-screen
-          bg-white
-          p-5
-          pb-32
-        "
-      >
+  const cargarPicking = useCallback(async (actualizacionManual = false) => {
+    setCargando(!actualizacionManual)
+    setActualizando(actualizacionManual)
+    setErrorPicking('')
 
-        <div
-          className="
-            mb-8
-          "
-        >
+    const [{ data, error }, { data: pedidos, error: errorPedidos }] = await Promise.all([
+      supabase.rpc('frutall_picking_autorizado'),
+      supabase.rpc('frutall_pedidos_preparables')
+    ])
 
-          <h1
-            className="
-              text-4xl
-              font-black
-            "
-          >
-            Picking
-          </h1>
+    if (error || !Array.isArray(data)) {
+      console.error('No se pudo cargar la lista agrupada de picking', error)
+      setErrorPicking('No se pudieron consultar los pedidos autorizados para preparación.')
+      setProductos([])
+      setCargando(false)
+      setActualizando(false)
+      return
+    }
+    if (errorPedidos || !Array.isArray(pedidos)) {
+      console.error('No se pudo contar los pedidos de preparación', errorPedidos)
+      setPedidosActivos(0)
+    } else setPedidosActivos(pedidos.length)
 
-          <p
-            className="
-              text-gray-500
-              mt-2
-            "
-          >
-            Preparación agrupada
-            de pedidos
-          </p>
-
-        </div>
-
-        {errorPicking && <p role="alert" className="text-red-700">{errorPicking}</p>}
-        <div className="space-y-4">
-
-          {productos.map(
-
-            (
-              producto,
-              index
-            ) => (
-
-              <div
-
-                key={index}
-
-                className="
-                  bg-white
-                  rounded-3xl
-                  shadow-lg
-                  p-6
-                  flex
-                  justify-between
-                  items-center
-                "
-              >
-
-               <div
-  className="
-    flex
-    items-start
-    gap-4
-  "
->
-
-  <input
-
-    type="checkbox"
-
-    checked={
-      preparados[
-        producto.nombre
-      ] || false
+    const autorizados = data as { producto_id: string; nombre: string; cantidad: number }[]
+    const ubicaciones = new Map<string, Ubicacion>()
+    if (autorizados.length > 0) {
+      const { data: filas, error: errorUbicaciones } = await supabase
+        .from('productos')
+        .select('id, ubicaciones ( codigo, tipo )')
+        .in('id', autorizados.map(producto => producto.producto_id))
+      if (errorUbicaciones) console.error('No se pudieron leer las ubicaciones de picking', errorUbicaciones)
+      for (const fila of (filas ?? []) as unknown as { id: string; ubicaciones: Ubicacion | Ubicacion[] | null }[]) {
+        const ubicacion = Array.isArray(fila.ubicaciones) ? fila.ubicaciones[0] : fila.ubicaciones
+        if (ubicacion) ubicaciones.set(fila.id, ubicacion)
+      }
     }
 
-    onChange={() =>
+    const filasPicking = autorizados.map(producto => {
+      const ubicacion = ubicaciones.get(producto.producto_id)
+      const codigo = ubicacion?.codigo?.trim() || 'SIN UBICACIÓN'
+      return {
+        clave: `${producto.producto_id}::${codigo}`,
+        producto_id: producto.producto_id,
+        nombre: producto.nombre,
+        cantidad: Number(producto.cantidad),
+        ubicacion: codigo,
+        tipo: ubicacion?.tipo?.trim() || 'Sin zona'
+      }
+    }).sort((a, b) => {
+      const zona = comparadorNatural.compare(a.tipo, b.tipo)
+      if (zona !== 0) return zona
+      const pasillo = comparadorNatural.compare(a.ubicacion, b.ubicacion)
+      return pasillo || comparadorNatural.compare(a.nombre, b.nombre)
+    })
 
-      togglePreparado(
-        producto.nombre
-      )
+    setProductos(filasPicking)
+    setPreparados({})
+    setZonaActiva('Todas')
+    setCargando(false)
+    setActualizando(false)
+  }, [])
 
-    }
+  useEffect(() => { void cargarPicking() }, [cargarPicking])
 
-    className="
-      w-6
-      h-6
-      mt-2
-    "
-
-  />
-
-  <div>
-
-    <h2
-      className={`
-        text-2xl
-        font-black
-
-        ${
-
-          preparados[
-            producto.nombre
-          ]
-
-            ? 'line-through opacity-40'
-
-            : ''
-
-        }
-      `}
-    >
-
-      {producto.nombre}
-
-    </h2>
-
-    <p
-      className="
-        text-gray-500
-        mt-2
-        font-bold
-      "
-    >
-
-      📍
-      {producto.ubicacion}
-
-      {' · '}
-
-      {producto.tipo}
-
-    </p>
-
-  </div>
-
-</div>
-
-                <div
-                  className="
-                    bg-green-700
-                    text-white
-                    rounded-2xl
-                    px-6
-                    py-3
-                    text-3xl
-                    font-black
-                  "
-                >
-
-                  {
-                    producto.cantidad
-                  }
-
-                </div>
-
-              </div>
-
-            )
-
-          )}
-
-        </div>
-
-      </main>
-
-      <BottomNav />
-
-    </>
-
+  const zonas = useMemo(() => ['Todas', ...new Set(productos.map(producto => producto.tipo))], [productos])
+  const productosFiltrados = productos.filter(producto =>
+    (zonaActiva === 'Todas' || producto.tipo === zonaActiva)
+    && (!soloPendientes || !preparados[producto.clave])
   )
+  const gruposZona = useMemo(() => {
+    const grupos = new Map<string, Map<string, ProductoPicking[]>>()
+    for (const producto of productosFiltrados) {
+      if (!grupos.has(producto.tipo)) grupos.set(producto.tipo, new Map())
+      const ubicaciones = grupos.get(producto.tipo)!
+      if (!ubicaciones.has(producto.ubicacion)) ubicaciones.set(producto.ubicacion, [])
+      ubicaciones.get(producto.ubicacion)!.push(producto)
+    }
+    return [...grupos.entries()].map(([tipo, ubicaciones]) => ({
+      tipo,
+      ubicaciones: [...ubicaciones.entries()]
+    }))
+  }, [productosFiltrados])
 
+  const totalPreparados = productos.filter(producto => preparados[producto.clave]).length
+  const cantidadTotal = productos.reduce((total, producto) => total + producto.cantidad, 0)
+  const cantidadPreparada = productos.reduce((total, producto) => total + (preparados[producto.clave] ? producto.cantidad : 0), 0)
+  const progreso = productos.length ? Math.round(totalPreparados / productos.length * 100) : 0
+
+  function alternarPreparado(clave: string) {
+    setPreparados(actual => ({ ...actual, [clave]: !actual[clave] }))
+  }
+
+  return <>
+    <main className="min-h-screen bg-slate-50 px-4 py-6 pb-32 text-slate-900 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl space-y-5">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FRUTALL · Operaciones</p>
+            <h1 className="mt-1 text-3xl font-black sm:text-4xl">Picking por zonas</h1>
+            <p className="mt-2 text-slate-600">Recorre primero cada zona y sigue las ubicaciones en orden natural.</p>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/almacen" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold">Panel de almacén</Link>
+            <button type="button" onClick={() => void cargarPicking(true)} disabled={actualizando} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"><RefreshCw size={16} className={actualizando ? 'animate-spin' : ''} /> Actualizar</button>
+          </div>
+        </header>
+
+        {errorPicking && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">{errorPicking}</p>}
+
+        <section aria-label="Resumen del picking" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Pedidos en preparación', pedidosActivos.toLocaleString('es-ES'), <Warehouse key="warehouse" size={19} />],
+            ['Referencias', productos.length.toLocaleString('es-ES'), <Package key="package" size={19} />],
+            ['Cantidades recogidas', `${cantidadPreparada.toLocaleString('es-ES')} / ${cantidadTotal.toLocaleString('es-ES')}`, <CheckCircle2 key="check" size={19} />],
+            ['Avance del recorrido', `${progreso}%`, <MapPin key="map" size={19} />]
+          ].map(([label, valor, icono]) => <article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center gap-2 text-emerald-800">{icono}<span className="text-sm text-slate-500">{label}</span></div><p className="mt-2 text-2xl font-black">{cargando ? '…' : valor}</p></article>)}
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por zona">
+              {zonas.map(zona => <button key={zona} type="button" aria-pressed={zonaActiva === zona} onClick={() => setZonaActiva(zona)} className={`rounded-full px-3 py-2 text-sm font-bold ${zonaActiva === zona ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{zona}</button>)}
+            </div>
+            <label className="inline-flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={soloPendientes} onChange={event => setSoloPendientes(event.currentTarget.checked)} className="h-4 w-4 accent-emerald-700" /> Mostrar solo pendientes</label>
+          </div>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${progreso}%` }} /></div>
+          <p className="mt-2 text-xs text-slate-500">{totalPreparados} de {productos.length} referencias confirmadas · {cantidadPreparada.toLocaleString('es-ES')} cantidades recogidas</p>
+        </section>
+
+        {cargando ? <div className="rounded-2xl bg-white p-12 text-center text-slate-500">Preparando la ruta de recogida…</div>
+          : productos.length === 0 ? <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center"><Package size={36} className="mx-auto text-slate-300" /><h2 className="mt-3 text-xl font-black">No hay productos pendientes de preparación</h2><p className="mt-1 text-slate-500">Los artículos de los pedidos autorizados aparecerán agrupados por zona y ubicación.</p></div>
+            : gruposZona.length === 0 ? <div className="rounded-2xl bg-white p-8 text-center text-slate-500">No quedan referencias pendientes en este filtro.</div>
+              : <div className="space-y-5">
+                {gruposZona.map(grupo => {
+                  const productosZona = grupo.ubicaciones.flatMap(([, filas]) => filas)
+                  const totalZona = productosZona.reduce((sum, producto) => sum + producto.cantidad, 0)
+                  const referenciasZona = productosZona.length
+                  const preparadasZona = productosZona.filter(producto => preparados[producto.clave]).length
+                  return <section key={grupo.tipo} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-emerald-50/70 px-4 py-3 sm:px-5"><div><h2 className="text-lg font-black">{grupo.tipo}</h2><p className="text-xs text-slate-600">{referenciasZona} referencias · {totalZona.toLocaleString('es-ES')} cantidades</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-800">{preparadasZona}/{referenciasZona} listas</span></header>
+                    <div className="divide-y divide-slate-100">{grupo.ubicaciones.map(([ubicacion, filas]) => <div key={ubicacion} className="p-4 sm:px-5"><div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-wide text-slate-500"><MapPin size={15} className="text-emerald-700" /> Ubicación {ubicacion}</div><div className="grid gap-2 md:grid-cols-2">{filas.map(producto => <label key={producto.clave} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${preparados[producto.clave] ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50'}`}><span className="flex min-w-0 items-start gap-3"><input type="checkbox" checked={Boolean(preparados[producto.clave])} onChange={() => alternarPreparado(producto.clave)} className="mt-1 h-5 w-5 shrink-0 accent-emerald-700" /><span className="min-w-0"><span className={`block break-words font-bold ${preparados[producto.clave] ? 'text-emerald-900 line-through opacity-60' : ''}`}>{producto.nombre}</span><span className="mt-1 block text-xs text-slate-500">Referencia {producto.producto_id.slice(0, 8)}</span></span></span><span className="shrink-0 rounded-xl bg-emerald-700 px-3 py-2 text-lg font-black text-white">×{producto.cantidad}</span></label>)}</div></div>)}</div>
+                  </section>
+                })}
+              </div>}
+
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">Las casillas marcan el avance visual de esta sesión; no cambian el stock ni el estado de los pedidos. Al terminar el recorrido, actualiza el estado desde el Panel de almacén.</p>
+      </div>
+    </main>
+    <BottomNav />
+  </>
 }
