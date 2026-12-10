@@ -78,11 +78,6 @@ export default function AdminVariedadesPage() {
       setError('El nombre no puede superar los 120 caracteres.')
       return
     }
-    if (nombre === variedad.nombre) {
-      cancelarEdicion()
-      return
-    }
-
     setGuardandoId(variedad.id)
     setError('')
     setAviso('')
@@ -104,7 +99,7 @@ export default function AdminVariedadesPage() {
     ))
     setEditandoId(null)
     setNombreEditado('')
-    setAviso(`Variedad actualizada: ${nombre}.`)
+    setAviso(`Variedad guardada. Se sincronizaron los nombres de los productos vinculados cuando correspondía.`)
   }
 
   function generarPrompt(variedad: Variedad) {
@@ -175,7 +170,7 @@ export default function AdminVariedadesPage() {
                         disabled={guardando}
                         className="rounded-xl bg-green-700 px-4 py-2 font-bold text-white disabled:opacity-50"
                       >
-                        {guardando ? 'Guardando…' : 'Guardar nombre'}
+                        {guardando ? 'Guardando…' : 'Guardar y sincronizar'}
                       </button>
                       <button
                         type="button"
