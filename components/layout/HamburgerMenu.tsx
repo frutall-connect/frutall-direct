@@ -18,13 +18,12 @@ export default function HamburgerMenu() {
       const usuario = authData.user
       if (!usuario) return
 
-      const { data: perfil } = await supabase
-        .from('perfiles')
-        .select('rol')
-        .eq('id', usuario.id)
-        .maybeSingle()
+      // Use the same protected role lookup as AdminGuard; direct profile
+      // reads may be restricted by RLS for authenticated users.
+      const { data: rol, error } = await supabase.rpc('frutall_rol_comercial')
 
-      if (activo) setMostrarAdministracion(['admin', 'superadmin'].includes(perfil?.rol))
+      const rolNormalizado = typeof rol === 'string' ? rol.trim().toLowerCase() : ''
+      if (activo) setMostrarAdministracion(!error && ['admin', 'superadmin'].includes(rolNormalizado))
     }
     void comprobarRol()
     return () => { activo = false }
