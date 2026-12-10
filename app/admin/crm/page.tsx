@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { Activity, AlertTriangle, CalendarDays, Euro, Package, ShoppingCart, TrendingUp, Users } from 'lucide-react'
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import AdminGuard from '@/components/auth/AdminGuard'
+import ProductImage from '@/components/productos/ProductImage'
 import { supabase } from '@/lib/supabaseClient'
 
 type Cliente = {
@@ -14,6 +17,7 @@ type Cliente = {
   fecha_cumpleanos: string | null
   fecha_proxima_visita: string | null
   notas: string | null
+  fecha_alta?: string | null
 }
 
 type Linea = { producto_id: string | null; nombre_producto: string; cantidad: number; subtotal: number | null }
@@ -24,6 +28,7 @@ type Pedido = {
   estado: string
   total: number | null
   pagado: boolean | null
+  metodo_pago?: string | null
   lineas_pedido: Linea[]
 }
 type Recordatorio = {
@@ -44,11 +49,13 @@ const fechaCorta = (value?: string | null) => value
   ? new Date(value).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })
   : '—'
 const euros = (value: number) => `${value.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+const COLORES = ['#15803d', '#f59e0b', '#ef4444', '#2563eb', '#8b5cf6', '#14b8a6']
 
 export default function AdminCRMPage() {
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [pedidos, setPedidos] = useState<Pedido[]>([])
   const [recordatorios, setRecordatorios] = useState<Recordatorio[]>([])
+  const [imagenesProducto, setImagenesProducto] = useState<Record<string, { nombre: string; imagen: string | null; imagen_url: string | null }>>({})
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [errorCRM, setErrorCRM] = useState('')
@@ -62,13 +69,15 @@ export default function AdminCRMPage() {
   const [tituloRecordatorio, setTituloRecordatorio] = useState('')
   const [tipoRecordatorio, setTipoRecordatorio] = useState('seguimiento')
   const [fechaRecordatorio, setFechaRecordatorio] = useState('')
+  const [periodoDias, setPeriodoDias] = useState<30 | 90 | 365>(30)
 
   const cargar = useCallback(async () => {
     setCargando(true)
     setError('')
-    const [{ data: clientesData, error: errorClientes }, { data: crmData, error: errorCRMData }] = await Promise.all([
+    const [{ data: clientesData, error: errorClientes }, { data: crmData, error: errorCRMData }, { data: productosData }] = await Promise.all([
       supabase.rpc('frutall_clientes_comerciales'),
-      supabase.rpc('frutall_crm_listar')
+      supabase.rpc('frutall_crm_listar'),
+      supabase.from('productos').select('id,nombre,imagen,imagen_url')
     ])
 
     if (errorClientes || !Array.isArray(clientesData)) {
@@ -83,7 +92,7 @@ export default function AdminCRMPage() {
     while (true) {
       const { data, error: errorPedidos } = await supabase
         .from('pedidos')
-        .select('id, usuario_id, created_at, estado, total, pagado, lineas_pedido(producto_id, nombre_producto, cantidad, subtotal)')
+        .select('id, usuario_id, created_at, estado, total, pagado, metodo_pago, lineas_pedido(producto_id, nombre_producto, cantidad, subtotal)')
         .order('created_at', { ascending: false })
         .range(inicio, inicio + tamanoPagina - 1)
       if (errorPedidos) {
@@ -102,6 +111,7 @@ export default function AdminCRMPage() {
     setClientes(datosCompletos)
     setPedidos(pedidosCargados)
     setRecordatorios(Array.isArray(datosCRM?.recordatorios) ? datosCRM.recordatorios : [])
+    setImagenesProducto(Object.fromEntries((productosData || []).map(producto => [producto.id, producto])))
     setErrorCRM(errorCRMData ? 'Los datos de cumpleaños, visitas, notas y recordatorios necesitan instalar la ampliación CRM en Supabase.' : '')
     setSeleccionadoId(actual => datosCompletos.some(cliente => cliente.id === actual) ? actual : datosCompletos[0]?.id || '')
     setCargando(false)
@@ -128,6 +138,10 @@ export default function AdminCRMPage() {
     const compras = pedidos.filter(compraValida)
     const ultimos30 = compras.filter(pedido => ahora - new Date(pedido.created_at).getTime() <= 30 * DIAS)
     const ultimos90 = compras.filter(pedido => ahora - new Date(pedido.created_at).getTime() <= 90 * DIAS)
+    const comprasPeriodo = compras.filter(pedido => {
+      const dias = (ahora - new Date(pedido.created_at).getTime()) / DIAS
+      return dias >= 0 && dias <= periodoDias
+    })
     const fechaUltima = new Map<string, number>()
     for (const pedido of compras) {
       const fecha = new Date(pedido.created_at).getTime()
@@ -198,6 +212,41 @@ export default function AdminCRMPage() {
       }
     })
 
+    const hoy = new Date()
+    const ventasPorMes = Array.from({ length: 12 }, (_, index) => {
+      const mes = new Date(hoy.getFullYear(), hoy.getMonth() - 11 + index, 1)
+      const siguiente = new Date(mes.getFullYear(), mes.getMonth() + 1, 1)
+      const delMes = compras.filter(pedido => {
+        const fecha = new Date(pedido.created_at)
+        return fecha >= mes && fecha < siguiente
+      })
+      return {
+        mes: mes.toLocaleDateString('es-ES', { month: 'short', year: '2-digit' }),
+        ventas: delMes.reduce((sum, pedido) => sum + Number(pedido.total || 0), 0),
+        pedidos: delMes.length,
+        clientes: new Set(delMes.map(pedido => pedido.usuario_id)).size
+      }
+    })
+    const segmentos = [
+      { nombre: 'Activos · 30 días', valor: analisis.filter(item => item.diasSinCompra !== null && item.diasSinCompra < 30).length },
+      { nombre: 'En riesgo · 31–60 días', valor: analisis.filter(item => item.diasSinCompra !== null && item.diasSinCompra >= 30 && item.diasSinCompra < 60).length },
+      { nombre: 'Inactivos · 60+ días', valor: analisis.filter(item => item.diasSinCompra === null || item.diasSinCompra >= 60).length }
+    ].filter(segmento => segmento.valor > 0)
+    const pagos = Object.entries(compras.reduce<Record<string, number>>((acc, pedido) => {
+      const metodo = pedido.metodo_pago || 'No especificado'
+      acc[metodo] = (acc[metodo] || 0) + 1
+      return acc
+    }, {})).map(([metodo, valor]) => ({
+      metodo: metodo === 'tarjeta' ? 'Tarjeta' : metodo === 'contra_entrega' ? 'Contra entrega' : metodo === 'aplazado' ? 'Aplazado' : metodo,
+      valor
+    })).sort((a, b) => b.valor - a.valor)
+    const altas30 = clientes.filter(cliente => cliente.fecha_alta
+      && ahora - new Date(cliente.fecha_alta).getTime() >= 0
+      && ahora - new Date(cliente.fecha_alta).getTime() <= 30 * DIAS).length
+    const topClientes = [...analisis].filter(item => item.importe > 0).sort((a, b) => b.importe - a.importe).slice(0, 5)
+    const ventasPeriodo = comprasPeriodo.reduce((sum, pedido) => sum + Number(pedido.total || 0), 0)
+    const pedidosPeriodo = comprasPeriodo.length
+
     return {
       analisis,
       alertas: alertas.sort((a, b) => b.caida - a.caida),
@@ -206,13 +255,30 @@ export default function AdminCRMPage() {
       ventas90: ultimos90.reduce((sum, pedido) => sum + Number(pedido.total || 0), 0),
       activos30: new Set(ultimos30.map(pedido => pedido.usuario_id)).size,
       inactivos60: analisis.filter(item => item.diasSinCompra === null || item.diasSinCompra >= 60).length,
+      ventasPeriodo,
+      pedidosPeriodo,
+      ticketPeriodo: pedidosPeriodo ? ventasPeriodo / pedidosPeriodo : 0,
+      totalPedidos: compras.length,
+      ventasTotales: compras.reduce((sum, pedido) => sum + Number(pedido.total || 0), 0),
+      ticketTotal: compras.length ? compras.reduce((sum, pedido) => sum + Number(pedido.total || 0), 0) / compras.length : 0,
+      altas30,
+      ventasPorMes,
+      segmentos,
+      pagos,
+      topClientes,
+      actividad: pedidos.filter(pedido => pedido.estado !== 'cancelado').slice(0, 6),
       productos90: Object.entries(ultimos90.flatMap(pedido => pedido.lineas_pedido || []).reduce<Record<string, number>>((acc, linea) => {
         const key = linea.producto_id || linea.nombre_producto
         acc[key] = (acc[key] || 0) + Number(linea.cantidad || 0)
         return acc
-      }, {})).map(([key, cantidad]) => ({ key, cantidad, nombre: ultimos90.flatMap(pedido => pedido.lineas_pedido || []).find(linea => (linea.producto_id || linea.nombre_producto) === key)?.nombre_producto || key })).sort((a, b) => b.cantidad - a.cantidad).slice(0, 8)
+      }, {})).map(([key, cantidad]) => ({
+        key,
+        cantidad,
+        nombre: imagenesProducto[key]?.nombre || ultimos90.flatMap(pedido => pedido.lineas_pedido || []).find(linea => (linea.producto_id || linea.nombre_producto) === key)?.nombre_producto || key,
+        imagen: imagenesProducto[key] || null
+      })).sort((a, b) => b.cantidad - a.cantidad).slice(0, 8)
     }
-  }, [clientes, pedidos])
+  }, [clientes, imagenesProducto, pedidos, periodoDias])
 
   const clientesFiltrados = estadisticas.analisis.filter(item =>
     `${item.cliente.empresa || ''} ${item.cliente.contacto || ''} ${item.cliente.email || ''} ${item.cliente.telefono || ''}`
@@ -267,6 +333,30 @@ export default function AdminCRMPage() {
     await cargar()
   }
 
+  function exportarClientes() {
+    const escapar = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`
+    const encabezados = ['Empresa', 'Contacto', 'Email', 'Teléfono', 'Pedidos completados', 'Importe total', 'Ticket medio', 'Última compra', 'Días sin compra', 'Productos habituales']
+    const filas = clientesFiltrados.map(item => [
+      item.cliente.empresa,
+      item.cliente.contacto,
+      item.cliente.email,
+      item.cliente.telefono,
+      item.pedidos,
+      item.importe.toFixed(2),
+      item.ticketMedio.toFixed(2),
+      item.ultimaCompra ? fechaCorta(item.ultimaCompra) : '',
+      item.diasSinCompra ?? '',
+      item.habituales.map(producto => producto.nombre).join(', ')
+    ])
+    const csv = [encabezados, ...filas].map(fila => fila.map(escapar).join(';')).join('\r\n')
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
+    const enlace = document.createElement('a')
+    enlace.href = url
+    enlace.download = 'frutall-crm-clientes.csv'
+    enlace.click()
+    URL.revokeObjectURL(url)
+  }
+
   const recordatoriosPendientes = recordatorios.filter(recordatorio => !recordatorio.completado)
     .sort((a, b) => new Date(a.fecha_recordatorio).getTime() - new Date(b.fecha_recordatorio).getTime())
   const proximosCumpleanos = clientes.filter(cliente => cliente.fecha_cumpleanos)
@@ -283,17 +373,32 @@ export default function AdminCRMPage() {
 
   return (
     <AdminGuard allow={['admin', 'superadmin']}>
-      <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 lg:px-8">
+      <main className="min-h-screen bg-[#f7f8fa] px-4 py-6 text-slate-900 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-screen-2xl space-y-6">
+          <nav aria-label="Secciones del CRM" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+            <Link href="/admin/crm" aria-current="page" className="rounded-full bg-emerald-100 px-4 py-2 text-sm font-bold text-emerald-800">Dashboard</Link>
+            <Link href="/admin/clientes" className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-white">Clientes y precios</Link>
+            <Link href="/admin/pedidos" className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-white">Pedidos</Link>
+            <Link href="/admin/productos" className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-white">Productos</Link>
+            <Link href="/admin/dashboard" className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-white">Indicadores</Link>
+          </nav>
+
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FRUTALL · Gestión comercial</p>
-              <h1 className="mt-1 text-3xl font-black sm:text-4xl">CRM de clientes</h1>
-              <p className="mt-2 text-slate-600">Compras, hábitos, actividad y seguimiento comercial, reunidos en un panel.</p>
+              <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FRUTALL · Conecta cada venta</p>
+              <h1 className="mt-1 text-3xl font-black sm:text-4xl">Dashboard CRM</h1>
+              <p className="mt-2 text-slate-600">Resumen de clientes, compras, hábitos y oportunidades de seguimiento.</p>
             </div>
-            <div className="flex gap-2">
-              <Link href="/admin/clientes" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold hover:bg-slate-100">Condiciones y precios</Link>
-              <button type="button" onClick={() => void cargar()} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800">Actualizar datos</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">
+                <CalendarDays size={17} className="text-emerald-800" />
+                <span className="sr-only">Período de estadísticas</span>
+                <select value={periodoDias} onChange={event => setPeriodoDias(Number(event.currentTarget.value) as 30 | 90 | 365)} className="bg-transparent outline-none">
+                  <option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option><option value={365}>Últimos 12 meses</option>
+                </select>
+              </label>
+              <button type="button" onClick={exportarClientes} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold hover:bg-slate-100">Exportar clientes</button>
+              <button type="button" onClick={() => void cargar()} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800">Actualizar</button>
             </div>
           </header>
 
@@ -302,16 +407,71 @@ export default function AdminCRMPage() {
 
           <section aria-label="Indicadores generales" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {[
-              ['Clientes', clientes.length.toLocaleString('es-ES'), 'Registrados en la app'],
-              ['Compradores 30 días', estadisticas.activos30.toLocaleString('es-ES'), 'Con compra completada'],
-              ['Sin compra ≥60 días', estadisticas.inactivos60.toLocaleString('es-ES'), 'Incluye clientes sin historial'],
-              ['Ventas 30 días', euros(estadisticas.ventas30), `${estadisticas.pedidos30} compras completadas`],
-              ['Ventas 90 días', euros(estadisticas.ventas90), 'Ventana móvil de 90 días']
-            ].map(([label, valor, nota]) => (
-              <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-2xl font-black">{cargando ? '…' : valor}</p><p className="mt-1 text-xs text-slate-500">{nota}</p>
+              { label: 'Total clientes', value: clientes.length.toLocaleString('es-ES'), note: `${estadisticas.activos30} con compra en 30 días`, icon: <Users size={20} /> },
+              { label: `Pedidos · ${periodoDias} días`, value: estadisticas.pedidosPeriodo.toLocaleString('es-ES'), note: 'Compras pagadas o entregadas', icon: <ShoppingCart size={20} /> },
+              { label: `Facturación · ${periodoDias} días`, value: euros(estadisticas.ventasPeriodo), note: 'Pedidos completados', icon: <Euro size={20} /> },
+              { label: 'Ticket medio', value: euros(estadisticas.ticketPeriodo), note: `Período de ${periodoDias} días`, icon: <TrendingUp size={20} /> },
+              { label: 'Nuevos clientes', value: estadisticas.altas30.toLocaleString('es-ES'), note: 'Altas de los últimos 30 días', icon: <CalendarDays size={20} /> }
+            ].map(card => (
+              <article key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-800">{card.icon}</span><p className="text-sm text-slate-500">{card.label}</p></div>
+                <p className="mt-3 text-2xl font-black">{cargando ? '…' : card.value}</p><p className="mt-1 text-xs text-slate-500">{card.note}</p>
               </article>
             ))}
+          </section>
+
+          <section className="grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(300px,1fr)]">
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-black">Evolución de ventas</h2><p className="text-sm text-slate-500">Facturación y pedidos completados · últimos 12 meses</p></div><span className="flex items-center gap-2 text-xs text-emerald-800"><Activity size={16} /> Tendencia mensual</span></div>
+              <div className="mt-4 h-[290px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={estadisticas.ventasPorMes} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
+                    <defs><linearGradient id="crmVentasArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#15803d" stopOpacity={0.22} /><stop offset="95%" stopColor="#15803d" stopOpacity={0.02} /></linearGradient></defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="mes" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                    <YAxis yAxisId="ventas" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={value => `${Math.round(Number(value) / 1000)}k`} />
+                    <YAxis yAxisId="pedidos" orientation="right" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                    <Tooltip formatter={(value, name) => [name === 'Facturación' ? euros(Number(value)) : value, name]} labelStyle={{ color: '#0f172a' }} />
+                    <Legend />
+                    <Area yAxisId="ventas" type="monotone" dataKey="ventas" name="Facturación" stroke="#15803d" strokeWidth={2.5} fill="url(#crmVentasArea)" />
+                    <Bar yAxisId="pedidos" dataKey="pedidos" name="Pedidos" fill="#f59e0b" fillOpacity={0.75} radius={[4, 4, 0, 0]} />
+                    <Line yAxisId="pedidos" type="monotone" dataKey="clientes" name="Clientes compradores" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </article>
+
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 className="text-lg font-black">Distribución de clientes</h2><p className="text-sm text-slate-500">Segmentación por recencia de compra</p>
+              <div className="mt-3 h-[250px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart><Pie data={estadisticas.segmentos} dataKey="valor" nameKey="nombre" innerRadius={62} outerRadius={94} paddingAngle={3} stroke="white" strokeWidth={3}>{estadisticas.segmentos.map((item, index) => <Cell key={item.nombre} fill={COLORES[index % COLORES.length]} />)}</Pie><Tooltip formatter={(value, name) => [value, name]} /></PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="space-y-2">{estadisticas.segmentos.map((item, index) => <div key={item.nombre} className="flex items-center justify-between gap-2 text-sm"><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORES[index % COLORES.length] }} />{item.nombre}</span><strong>{item.valor}</strong></div>)}{!estadisticas.segmentos.length && <p className="text-sm text-slate-500">Aún no hay compras para segmentar.</p>}</div>
+            </article>
+          </section>
+
+          <section className="grid gap-5 xl:grid-cols-3">
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-black">Actividad reciente</h2><span className="rounded-full bg-emerald-50 p-2 text-emerald-800"><Activity size={17} /></span></div>
+              <div className="mt-3 divide-y divide-slate-100">{estadisticas.actividad.map(pedido => {
+                const cliente = clientes.find(item => item.id === pedido.usuario_id)
+                return <div key={pedido.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-bold">Pedido · {cliente?.empresa || cliente?.contacto || 'Cliente'}</p><p className="text-xs text-slate-500">{fechaCorta(pedido.created_at)} · {pedido.estado}</p></div><strong className="shrink-0 text-sm">{euros(Number(pedido.total || 0))}</strong></div>
+              })}{!estadisticas.actividad.length && <p className="py-5 text-sm text-slate-500">Todavía no hay actividad de pedidos.</p>}</div>
+            </article>
+
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-black">Top clientes por facturación</h2><span className="rounded-full bg-emerald-50 p-2 text-emerald-800"><Euro size={17} /></span></div>
+              <div className="mt-3 space-y-3">{estadisticas.topClientes.map((item, index) => <button key={item.cliente.id} type="button" onClick={() => setSeleccionadoId(item.cliente.id)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-slate-50"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-black text-emerald-800">{index + 1}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.cliente.empresa || item.cliente.contacto || 'Cliente'}</span><strong className="shrink-0 text-sm">{euros(item.importe)}</strong></button>)}{!estadisticas.topClientes.length && <p className="py-5 text-sm text-slate-500">El ranking aparecerá tras las primeras compras completadas.</p>}</div>
+              <Link href="/admin/clientes" className="mt-3 inline-block text-sm font-bold text-emerald-800 hover:underline">Ver condiciones y precios →</Link>
+            </article>
+
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-black">Métodos de pago</h2><span className="rounded-full bg-emerald-50 p-2 text-emerald-800"><ShoppingCart size={17} /></span></div>
+              <div className="mt-2 h-[190px] w-full"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={estadisticas.pagos} dataKey="valor" nameKey="metodo" innerRadius={52} outerRadius={82} paddingAngle={3}>{estadisticas.pagos.map((item, index) => <Cell key={item.metodo} fill={COLORES[index % COLORES.length]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer></div>
+              <div className="space-y-2">{estadisticas.pagos.map((item, index) => <div key={item.metodo} className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORES[index % COLORES.length] }} />{item.metodo}</span><strong>{item.valor}</strong></div>)}{!estadisticas.pagos.length && <p className="text-sm text-slate-500">Aún no hay pagos completados.</p>}</div>
+            </article>
           </section>
 
           <section className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.9fr)]">
@@ -342,7 +502,7 @@ export default function AdminCRMPage() {
               </section>
 
               <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
-                <div className="flex items-start justify-between gap-3"><div><h2 className="text-xl font-black">Alertas de compra habitual</h2><p className="mt-1 text-sm text-slate-600">Señales para revisar: compara los últimos 30 días con la media mensual de los 60 anteriores. No generan acciones automáticas.</p></div><span className="rounded-full bg-amber-200 px-3 py-1 text-sm font-black">{estadisticas.alertas.length}</span></div>
+                <div className="flex items-start justify-between gap-3"><div><h2 className="flex items-center gap-2 text-xl font-black"><AlertTriangle size={20} className="text-amber-700" /> Alertas de compra habitual</h2><p className="mt-1 text-sm text-slate-600">Señales para revisar: compara los últimos 30 días con la media mensual de los 60 anteriores. No generan acciones automáticas.</p></div><span className="rounded-full bg-amber-200 px-3 py-1 text-sm font-black">{estadisticas.alertas.length}</span></div>
                 <div className="mt-4 divide-y divide-amber-200">
                   {estadisticas.alertas.slice(0, 12).map((alerta, index) => <button key={`${alerta.clienteId}-${alerta.producto}-${index}`} type="button" onClick={() => setSeleccionadoId(alerta.clienteId)} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left hover:bg-amber-100/60">
                     <span><strong>{alerta.empresa}</strong><span className="text-slate-600"> · {alerta.producto}</span></span>
@@ -399,10 +559,17 @@ export default function AdminCRMPage() {
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-black">Productos más comprados</h2><p className="text-sm text-slate-500">Cantidades registradas en compras completadas de los últimos 90 días.</p></div><span className="text-xs text-slate-500">Actualizado al abrir o pulsar «Actualizar datos»</span></div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {estadisticas.productos90.map((producto, index) => <article key={producto.key} className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold text-emerald-800">#{index + 1}</p><h3 className="mt-1 font-bold">{producto.nombre}</h3><p className="mt-2 text-2xl font-black">{producto.cantidad.toLocaleString('es-ES')}</p><p className="text-xs text-slate-500">cantidad registrada</p></article>)}
-              {!estadisticas.productos90.length && <p className="text-sm text-slate-500">Todavía no hay compras completadas en los últimos 90 días.</p>}
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="flex items-center gap-2 text-xl font-black"><Package size={20} className="text-emerald-800" /> Productos más comprados</h2><p className="text-sm text-slate-500">Cantidades registradas en compras completadas de los últimos 90 días.</p></div><span className="text-xs text-slate-500">Actualizado al abrir o pulsar «Actualizar»</span></div>
+            <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,.8fr)]">
+              <div className="h-[320px] w-full">
+                {estadisticas.productos90.length > 0 ? <ResponsiveContainer width="100%" height="100%"><BarChart data={estadisticas.productos90.slice(0, 6)} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 8 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" /><XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} /><YAxis type="category" dataKey="nombre" width={130} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#475569' }} /><Tooltip formatter={value => [value, 'Cantidad registrada']} /><Bar dataKey="cantidad" name="Cantidad" fill="#15803d" radius={[0, 6, 6, 0]} /></BarChart></ResponsiveContainer> : <div className="flex h-full items-center justify-center text-sm text-slate-500">Aún no hay compras completadas en los últimos 90 días.</div>}
+              </div>
+              <div className="space-y-2">
+                {estadisticas.productos90.slice(0, 5).map((producto, index) => <article key={producto.key} className="flex items-center gap-3 rounded-xl bg-slate-50 p-2.5">
+                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white">{producto.imagen ? <ProductImage producto={producto.imagen} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xl" aria-hidden="true">🍎</div>}</div>
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{producto.nombre}</p><p className="text-xs text-slate-500">Top {index + 1} · cantidad registrada</p></div><strong className="text-sm">{producto.cantidad.toLocaleString('es-ES')}</strong>
+                </article>)}
+              </div>
             </div>
           </section>
         </div>

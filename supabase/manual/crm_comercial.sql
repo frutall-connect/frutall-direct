@@ -76,7 +76,7 @@ BEGIN
     'clientes', COALESCE((
       SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
         'id',p.id,'empresa',p.empresa,'contacto',p.contacto,'telefono',p.telefono,
-        'email',u.email,'fecha_cumpleanos',m.fecha_cumpleanos,
+        'email',u.email,'fecha_alta',u.created_at,'fecha_cumpleanos',m.fecha_cumpleanos,
         'fecha_proxima_visita',m.fecha_proxima_visita,'notas',COALESCE(m.notas,''))
         ORDER BY p.empresa NULLS LAST, p.contacto NULLS LAST, p.id)
       FROM public.perfiles p
