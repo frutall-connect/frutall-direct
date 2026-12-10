@@ -36,26 +36,16 @@ export default function TarifasPage() {
     setCargando(true)
     setErrorCarga('')
 
-    const { data, error } =
-      await supabase
+    const { data, error } = await supabase.rpc('frutall_tarifas_proveedor_admin')
 
-        .from(
-          'tarifas_proveedor'
-        )
-
-        .select('*')
-
-        .order(
-          'fecha',
-          {
-            ascending: false
-          }
-        )
-
-    if (error) {
+    if (error || !Array.isArray(data)) {
       console.error('No se pudieron leer las tarifas de proveedor', error)
       setTarifas([])
-      setErrorCarga('No se pudieron leer las tarifas. El acceso de tu rol ya está autorizado; revisa los permisos de lectura de tarifas_proveedor en Supabase.')
+      setErrorCarga(error?.code === '42883'
+        ? 'Falta instalar en Supabase la función segura de lectura de tarifas. Ejecuta el SQL incluido en el paquete.'
+        : error?.code === '42501'
+          ? 'Tu sesión no tiene un rol autorizado para leer tarifas de proveedor.'
+          : 'No se pudieron leer las tarifas de proveedor. Comprueba la conexión e inténtalo de nuevo.')
     } else {
       setTarifas(data || [])
     }
