@@ -103,6 +103,9 @@ const [previewImagen, setPreviewImagen] =
 
   useEffect(() => {
 
+    const terminoInicial = new URLSearchParams(window.location.search).get('q')
+    if (terminoInicial) setBusquedaProductos(terminoInicial)
+
     cargarProductos()
 
     cargarCategorias()

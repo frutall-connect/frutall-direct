@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+
 import {
 
   useEffect,
@@ -175,9 +177,14 @@ export default function TarifasPage() {
               {(detalle?.texto_no_resuelto || caracteristicas.length > 0) && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {detalle?.texto_no_resuelto && (
-                    <span className="rounded-full bg-amber-50 px-3 py-1 text-sm text-amber-800">
-                      Pendiente de revisar: {detalle.texto_no_resuelto}
-                    </span>
+                    <Link
+                      href={`/admin/productos?q=${encodeURIComponent(detalle.producto || detalle.texto_no_resuelto || detalle.linea_original || '')}`}
+                      className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full bg-amber-50 px-3 py-2 text-sm text-amber-900 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      aria-label={`Revisar ${detalle.producto || detalle.texto_no_resuelto} en productos`}
+                    >
+                      <span>Pendiente de revisar: {detalle.texto_no_resuelto}</span>
+                      <span className="font-bold underline">Abrir producto →</span>
+                    </Link>
                   )}
                   {caracteristicas.map((caracteristica) => (
                     <span key={caracteristica} className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">
