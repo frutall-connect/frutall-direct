@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CheckCircle2, MapPin, Package, RefreshCw, Warehouse } from 'lucide-react'
+import { CheckCircle2, MapPin, Package, Printer, RefreshCw, Warehouse } from 'lucide-react'
 import BottomNav from '@/components/layout/BottomNav'
 import { supabase } from '@/lib/supabaseClient'
 
@@ -129,8 +129,9 @@ export default function PickingPage() {
             <h1 className="mt-1 text-3xl font-black sm:text-4xl">Picking por zonas</h1>
             <p className="mt-2 text-slate-600">Recorre primero cada zona y sigue las ubicaciones en orden natural.</p>
           </div>
-          <div className="flex gap-2">
+          <div className="print-hidden flex gap-2">
             <Link href="/almacen" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold">Panel de almacén</Link>
+            <button type="button" onClick={() => window.print()} disabled={cargando || productos.length === 0} className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 bg-white px-4 py-2 text-sm font-bold text-emerald-800 disabled:opacity-50"><Printer size={16} /> Imprimir lista</button>
             <button type="button" onClick={() => void cargarPicking(true)} disabled={actualizando} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"><RefreshCw size={16} className={actualizando ? 'animate-spin' : ''} /> Actualizar</button>
           </div>
         </header>
@@ -146,7 +147,7 @@ export default function PickingPage() {
           ].map(([label, valor, icono]) => <article key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center gap-2 text-emerald-800">{icono}<span className="text-sm text-slate-500">{label}</span></div><p className="mt-2 text-2xl font-black">{cargando ? '…' : valor}</p></article>)}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <section className="print-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por zona">
               {zonas.map(zona => <button key={zona} type="button" aria-pressed={zonaActiva === zona} onClick={() => setZonaActiva(zona)} className={`rounded-full px-3 py-2 text-sm font-bold ${zonaActiva === zona ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>{zona}</button>)}
@@ -166,9 +167,9 @@ export default function PickingPage() {
                   const totalZona = productosZona.reduce((sum, producto) => sum + producto.cantidad, 0)
                   const referenciasZona = productosZona.length
                   const preparadasZona = productosZona.filter(producto => preparados[producto.clave]).length
-                  return <section key={grupo.tipo} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  return <section key={grupo.tipo} className="print-zone overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-emerald-50/70 px-4 py-3 sm:px-5"><div><h2 className="text-lg font-black">{grupo.tipo}</h2><p className="text-xs text-slate-600">{referenciasZona} referencias · {totalZona.toLocaleString('es-ES')} cantidades</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-800">{preparadasZona}/{referenciasZona} listas</span></header>
-                    <div className="divide-y divide-slate-100">{grupo.ubicaciones.map(([ubicacion, filas]) => <div key={ubicacion} className="p-4 sm:px-5"><div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-wide text-slate-500"><MapPin size={15} className="text-emerald-700" /> Ubicación {ubicacion}</div><div className="grid gap-2 md:grid-cols-2">{filas.map(producto => <label key={producto.clave} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${preparados[producto.clave] ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50'}`}><span className="flex min-w-0 items-start gap-3"><input type="checkbox" checked={Boolean(preparados[producto.clave])} onChange={() => alternarPreparado(producto.clave)} className="mt-1 h-5 w-5 shrink-0 accent-emerald-700" /><span className="min-w-0"><span className={`block break-words font-bold ${preparados[producto.clave] ? 'text-emerald-900 line-through opacity-60' : ''}`}>{producto.nombre}</span><span className="mt-1 block text-xs text-slate-500">Referencia {producto.producto_id.slice(0, 8)}</span></span></span><span className="shrink-0 rounded-xl bg-emerald-700 px-3 py-2 text-lg font-black text-white">×{producto.cantidad}</span></label>)}</div></div>)}</div>
+                    <div className="divide-y divide-slate-100">{grupo.ubicaciones.map(([ubicacion, filas]) => <div key={ubicacion} className="p-4 sm:px-5"><div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-wide text-slate-500"><MapPin size={15} className="text-emerald-700" /> Ubicación {ubicacion}</div><div className="grid gap-2 md:grid-cols-2">{filas.map(producto => <label key={producto.clave} className={`print-card flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${preparados[producto.clave] ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50'}`}><span className="flex min-w-0 items-start gap-3"><input type="checkbox" checked={Boolean(preparados[producto.clave])} onChange={() => alternarPreparado(producto.clave)} className="mt-1 h-5 w-5 shrink-0 accent-emerald-700" /><span className="min-w-0"><span className={`block break-words font-bold ${preparados[producto.clave] ? 'text-emerald-900 line-through opacity-60' : ''}`}>{producto.nombre}</span><span className="mt-1 block text-xs text-slate-500">Referencia {producto.producto_id.slice(0, 8)}</span></span></span><span className="shrink-0 rounded-xl bg-emerald-700 px-3 py-2 text-lg font-black text-white">×{producto.cantidad}</span></label>)}</div></div>)}</div>
                   </section>
                 })}
               </div>}
@@ -176,6 +177,7 @@ export default function PickingPage() {
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">Las casillas marcan el avance visual de esta sesión; no cambian el stock ni el estado de los pedidos. Al terminar el recorrido, actualiza el estado desde el Panel de almacén.</p>
       </div>
     </main>
-    <BottomNav />
+    <style>{`@media print { body { background: white !important; } main { min-height: 0 !important; padding: 0 !important; } .print-hidden { display: none !important; } .print-zone { break-inside: auto; page-break-inside: auto; box-shadow: none !important; border-color: #9ca3af !important; } .print-card { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; } .print-zone + .print-zone { break-before: page; page-break-before: always; } }`}</style>
+    <div className="print-hidden"><BottomNav /></div>
   </>
 }
