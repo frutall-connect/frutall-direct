@@ -21,6 +21,7 @@ const linksCompra: MenuLink[] = [
 const linksAdmin: MenuLink[] = [
   { href: '/admin', label: 'Panel de administración', icon: '🏠' },
   { href: '/admin/dashboard', label: 'Indicadores', icon: '📊' },
+  { href: '/admin/crm', label: 'CRM de clientes', icon: '📈' },
   { href: '/admin/productos', label: 'Productos, precios y stock', icon: '🍅' },
   { href: '/admin/ofertas', label: 'Ofertas', icon: '🔥' },
   { href: '/admin/clientes', label: 'Clientes y precios pactados', icon: '👥' },

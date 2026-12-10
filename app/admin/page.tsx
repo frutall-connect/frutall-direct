@@ -41,6 +41,12 @@ export default function AdminPage() {
     },
 
     {
+      titulo: 'CRM de clientes',
+      href: '/admin/crm',
+      emoji: '📈'
+    },
+
+    {
       titulo: 'Pedidos',
       href: '/admin/pedidos',
       emoji: '🛒'
