@@ -555,7 +555,20 @@ export default function AdminCRMPage() {
                 <h2 className="mt-6 border-t pt-4 text-lg font-black">Visitas programadas y atrasadas</h2>
                 <div className="mt-3 space-y-2">{visitasPendientes.map(item => <button type="button" key={item.cliente.id} onClick={() => setSeleccionadoId(item.cliente.id)} className="flex w-full justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-slate-50"><span>{item.cliente.empresa || item.cliente.contacto || 'Cliente'}</span><span className={`font-semibold ${item.fecha.getTime() < new Date(new Date().toDateString()).getTime() ? 'text-red-700' : ''}`}>{item.fecha.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}</span></button>)}{!visitasPendientes.length && <p className="text-sm text-slate-500">Se mostrarán las visitas programadas en las fichas.</p>}</div>
                 <h2 className="mt-6 border-t pt-4 text-lg font-black">Recordatorios pendientes</h2>
-                <div className="mt-3 space-y-2">{recordatoriosPendientes.slice(0, 10).map(recordatorio => <div key={recordatorio.id} className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 p-3"><button type="button" onClick={() => setSeleccionadoId(recordatorio.cliente_id)} className="min-w-0 text-left"><p className="font-semibold">{recordatorio.titulo}</p><p className="text-xs text-slate-500">{recordatorio.empresa || recordatorio.contacto} · {fechaCorta(recordatorio.fecha_recordatorio)}</p></button><button type="button" onClick={() => void completarRecordatorio(recordatorio.id)} className="shrink-0 text-xs font-bold text-emerald-800 underline">Hecho</button></div>)}{!recordatoriosPendientes.length && <p className="text-sm text-slate-500">No hay recordatorios pendientes.</p>}</div>
+                <p className="mt-1 text-xs text-slate-500">Los vencidos aparecen primero. Abre uno para ir a la ficha del cliente.</p>
+                <div className="mt-3 space-y-2">{recordatoriosPendientes.slice(0, 10).map(recordatorio => {
+                  const fechaAviso = new Date(recordatorio.fecha_recordatorio)
+                  const vencido = fechaAviso.getTime() < Date.now()
+                  const esHoy = fechaAviso.toDateString() === new Date().toDateString()
+                  return <div key={recordatorio.id} className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 p-3">
+                    <Link href={`/admin/crm/${recordatorio.cliente_id}`} className="min-w-0 text-left hover:text-emerald-800">
+                      <p className="font-semibold">{recordatorio.titulo}</p>
+                      <p className="text-xs text-slate-500">{recordatorio.empresa || recordatorio.contacto} · {fechaAviso.toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-bold ${vencido ? 'bg-red-100 text-red-800' : esHoy ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>{vencido ? 'Vencido' : esHoy ? 'Hoy' : 'Pendiente'}</span>
+                    </Link>
+                    <button type="button" onClick={() => void completarRecordatorio(recordatorio.id)} className="shrink-0 text-xs font-bold text-emerald-800 underline">Hecho</button>
+                  </div>
+                })}{!recordatoriosPendientes.length && <p className="text-sm text-slate-500">No hay recordatorios pendientes.</p>}</div>
               </section>
             </aside>
           </section>
