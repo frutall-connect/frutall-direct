@@ -9,11 +9,13 @@ import { supabase } from '@/lib/supabaseClient'
 type Ubicacion = { codigo?: string; tipo?: string }
 type ProductoPicking = {
   clave: string
+  pedido_id: string
   producto_id: string
   nombre: string
   cantidad: number
   ubicacion: string
   tipo: string
+  preparado: boolean
 }
 
 const comparadorNatural = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
@@ -21,6 +23,7 @@ const comparadorNatural = new Intl.Collator('es', { numeric: true, sensitivity: 
 export default function PickingPage() {
   const [productos, setProductos] = useState<ProductoPicking[]>([])
   const [preparados, setPreparados] = useState<Record<string, boolean>>({})
+  const [guardando, setGuardando] = useState<Record<string, boolean>>({})
   const [errorPicking, setErrorPicking] = useState('')
   const [cargando, setCargando] = useState(true)
   const [actualizando, setActualizando] = useState(false)
@@ -33,31 +36,27 @@ export default function PickingPage() {
     setActualizando(actualizacionManual)
     setErrorPicking('')
 
-    const [{ data, error }, { data: pedidos, error: errorPedidos }] = await Promise.all([
-      supabase.rpc('frutall_picking_autorizado'),
-      supabase.rpc('frutall_pedidos_preparables')
-    ])
+    const { data, error } = await supabase.rpc('frutall_picking_detalle_autorizado')
 
     if (error || !Array.isArray(data)) {
-      console.error('No se pudo cargar la lista agrupada de picking', error)
+      console.error('No se pudo cargar el detalle de picking', error)
       setErrorPicking('No se pudieron consultar los pedidos autorizados para preparación.')
       setProductos([])
+      setPreparados({})
+      setPedidosActivos(0)
       setCargando(false)
       setActualizando(false)
       return
     }
-    if (errorPedidos || !Array.isArray(pedidos)) {
-      console.error('No se pudo contar los pedidos de preparación', errorPedidos)
-      setPedidosActivos(0)
-    } else setPedidosActivos(pedidos.length)
-
-    const autorizados = data as { producto_id: string; nombre: string; cantidad: number }[]
+    const autorizados = data as { pedido_id: string; producto_id: string; nombre: string; cantidad: number; preparado: boolean }[]
+    setPedidosActivos(new Set(autorizados.map(producto => producto.pedido_id)).size)
     const ubicaciones = new Map<string, Ubicacion>()
     if (autorizados.length > 0) {
+      const productoIds = [...new Set(autorizados.map(producto => producto.producto_id))]
       const { data: filas, error: errorUbicaciones } = await supabase
         .from('productos')
         .select('id, ubicaciones ( codigo, tipo )')
-        .in('id', autorizados.map(producto => producto.producto_id))
+        .in('id', productoIds)
       if (errorUbicaciones) console.error('No se pudieron leer las ubicaciones de picking', errorUbicaciones)
       for (const fila of (filas ?? []) as unknown as { id: string; ubicaciones: Ubicacion | Ubicacion[] | null }[]) {
         const ubicacion = Array.isArray(fila.ubicaciones) ? fila.ubicaciones[0] : fila.ubicaciones
@@ -69,12 +68,14 @@ export default function PickingPage() {
       const ubicacion = ubicaciones.get(producto.producto_id)
       const codigo = ubicacion?.codigo?.trim() || 'SIN UBICACIÓN'
       return {
-        clave: `${producto.producto_id}::${codigo}`,
+        clave: `${producto.pedido_id}::${producto.producto_id}`,
+        pedido_id: producto.pedido_id,
         producto_id: producto.producto_id,
         nombre: producto.nombre,
         cantidad: Number(producto.cantidad),
         ubicacion: codigo,
-        tipo: ubicacion?.tipo?.trim() || 'Sin zona'
+        tipo: ubicacion?.tipo?.trim() || 'Sin zona',
+        preparado: Boolean(producto.preparado)
       }
     }).sort((a, b) => {
       const zona = comparadorNatural.compare(a.tipo, b.tipo)
@@ -84,13 +85,17 @@ export default function PickingPage() {
     })
 
     setProductos(filasPicking)
-    setPreparados({})
-    setZonaActiva('Todas')
+    setPreparados(Object.fromEntries(filasPicking.map(producto => [producto.clave, producto.preparado])))
     setCargando(false)
     setActualizando(false)
   }, [])
 
   useEffect(() => { void cargarPicking() }, [cargarPicking])
+
+  useEffect(() => {
+    const intervalo = window.setInterval(() => void cargarPicking(true), 20_000)
+    return () => window.clearInterval(intervalo)
+  }, [cargarPicking])
 
   const zonas = useMemo(() => ['Todas', ...new Set(productos.map(producto => producto.tipo))], [productos])
   const productosFiltrados = productos.filter(producto =>
@@ -116,8 +121,23 @@ export default function PickingPage() {
   const cantidadPreparada = productos.reduce((total, producto) => total + (preparados[producto.clave] ? producto.cantidad : 0), 0)
   const progreso = productos.length ? Math.round(totalPreparados / productos.length * 100) : 0
 
-  function alternarPreparado(clave: string) {
-    setPreparados(actual => ({ ...actual, [clave]: !actual[clave] }))
+  async function alternarPreparado(producto: ProductoPicking) {
+    const siguiente = !preparados[producto.clave]
+    setGuardando(actual => ({ ...actual, [producto.clave]: true }))
+    setErrorPicking('')
+    const { error } = await supabase.rpc('frutall_guardar_picking_item', {
+      p_pedido_id: producto.pedido_id,
+      p_producto_id: producto.producto_id,
+      p_preparado: siguiente
+    })
+    setGuardando(actual => ({ ...actual, [producto.clave]: false }))
+    if (error) {
+      console.error('No se pudo guardar el avance de picking', error)
+      setErrorPicking('No se pudo guardar la confirmación. Comprueba la conexión e inténtalo de nuevo.')
+      return
+    }
+    setPreparados(actual => ({ ...actual, [producto.clave]: siguiente }))
+    setProductos(actual => actual.map(fila => fila.clave === producto.clave ? { ...fila, preparado: siguiente } : fila))
   }
 
   return <>
@@ -169,12 +189,12 @@ export default function PickingPage() {
                   const preparadasZona = productosZona.filter(producto => preparados[producto.clave]).length
                   return <section key={grupo.tipo} className="print-zone overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-emerald-50/70 px-4 py-3 sm:px-5"><div><h2 className="text-lg font-black">{grupo.tipo}</h2><p className="text-xs text-slate-600">{referenciasZona} referencias · {totalZona.toLocaleString('es-ES')} cantidades</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-800">{preparadasZona}/{referenciasZona} listas</span></header>
-                    <div className="divide-y divide-slate-100">{grupo.ubicaciones.map(([ubicacion, filas]) => <div key={ubicacion} className="p-4 sm:px-5"><div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-wide text-slate-500"><MapPin size={15} className="text-emerald-700" /> Ubicación {ubicacion}</div><div className="grid gap-2 md:grid-cols-2">{filas.map(producto => <label key={producto.clave} className={`print-card flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${preparados[producto.clave] ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50'}`}><span className="flex min-w-0 items-start gap-3"><input type="checkbox" checked={Boolean(preparados[producto.clave])} onChange={() => alternarPreparado(producto.clave)} className="mt-1 h-5 w-5 shrink-0 accent-emerald-700" /><span className="min-w-0"><span className={`block break-words font-bold ${preparados[producto.clave] ? 'text-emerald-900 line-through opacity-60' : ''}`}>{producto.nombre}</span><span className="mt-1 block text-xs text-slate-500">Referencia {producto.producto_id.slice(0, 8)}</span></span></span><span className="shrink-0 rounded-xl bg-emerald-700 px-3 py-2 text-lg font-black text-white">×{producto.cantidad}</span></label>)}</div></div>)}</div>
+                    <div className="divide-y divide-slate-100">{grupo.ubicaciones.map(([ubicacion, filas]) => <div key={ubicacion} className="p-4 sm:px-5"><div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-wide text-slate-500"><MapPin size={15} className="text-emerald-700" /> Ubicación {ubicacion}</div><div className="grid gap-2 md:grid-cols-2">{filas.map(producto => <label key={producto.clave} className={`print-card flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${preparados[producto.clave] ? 'border-emerald-200 bg-emerald-50/70' : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50'}`}><span className="flex min-w-0 items-start gap-3"><input type="checkbox" checked={Boolean(preparados[producto.clave])} disabled={Boolean(guardando[producto.clave])} onChange={() => void alternarPreparado(producto)} className="mt-1 h-5 w-5 shrink-0 accent-emerald-700 disabled:opacity-50" /><span className="min-w-0"><span className={`block break-words font-bold ${preparados[producto.clave] ? 'text-emerald-900 line-through opacity-60' : ''}`}>{producto.nombre}</span><span className="mt-1 block text-xs text-slate-500">Pedido {producto.pedido_id.slice(0, 8)} · Ref. {producto.producto_id.slice(0, 8)}</span></span></span><span className="shrink-0 rounded-xl bg-emerald-700 px-3 py-2 text-lg font-black text-white">×{producto.cantidad}</span></label>)}</div></div>)}</div>
                   </section>
                 })}
               </div>}
 
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">Las casillas marcan el avance visual de esta sesión; no cambian el stock ni el estado de los pedidos. Al terminar el recorrido, actualiza el estado desde el Panel de almacén.</p>
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">El avance de recogida se guarda por producto y pedido para compartirlo entre operarios. No cambia el stock ni el estado del pedido; esos cambios siguen haciéndose desde el Panel de almacén.</p>
       </div>
     </main>
     <style>{`@media print { body { background: white !important; } main { min-height: 0 !important; padding: 0 !important; } .print-hidden { display: none !important; } .print-zone { break-inside: auto; page-break-inside: auto; box-shadow: none !important; border-color: #9ca3af !important; } .print-card { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; } .print-zone + .print-zone { break-before: page; page-break-before: always; } }`}</style>
