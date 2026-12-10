@@ -229,8 +229,9 @@ export default function AdminCRMPage() {
     })
     const segmentos = [
       { nombre: 'Activos · 30 días', valor: analisis.filter(item => item.diasSinCompra !== null && item.diasSinCompra < 30).length },
-      { nombre: 'En riesgo · 31–60 días', valor: analisis.filter(item => item.diasSinCompra !== null && item.diasSinCompra >= 30 && item.diasSinCompra < 60).length },
-      { nombre: 'Inactivos · 60+ días', valor: analisis.filter(item => item.diasSinCompra === null || item.diasSinCompra >= 60).length }
+      { nombre: 'En riesgo · 30–59 días', valor: analisis.filter(item => item.diasSinCompra !== null && item.diasSinCompra >= 30 && item.diasSinCompra < 60).length },
+      { nombre: 'Inactivos · 60+ días', valor: analisis.filter(item => item.diasSinCompra !== null && item.diasSinCompra >= 60).length },
+      { nombre: 'Sin compras completadas', valor: analisis.filter(item => item.diasSinCompra === null).length }
     ].filter(segmento => segmento.valor > 0)
     const pagos = Object.entries(compras.reduce<Record<string, number>>((acc, pedido) => {
       const metodo = pedido.metodo_pago || 'No especificado'
@@ -254,7 +255,7 @@ export default function AdminCRMPage() {
       pedidos30: ultimos30.length,
       ventas90: ultimos90.reduce((sum, pedido) => sum + Number(pedido.total || 0), 0),
       activos30: new Set(ultimos30.map(pedido => pedido.usuario_id)).size,
-      inactivos60: analisis.filter(item => item.diasSinCompra === null || item.diasSinCompra >= 60).length,
+      inactivos60: analisis.filter(item => item.diasSinCompra !== null && item.diasSinCompra >= 60).length,
       ventasPeriodo,
       pedidosPeriodo,
       ticketPeriodo: pedidosPeriodo ? ventasPeriodo / pedidosPeriodo : 0,
