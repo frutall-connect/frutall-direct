@@ -158,19 +158,24 @@ export default function ProductHorizontalCard({
           </div>
 
           {producto.imagen_credito && (
-            <p className="col-span-1 mt-1 break-words text-[10px] leading-tight text-gray-500 sm:col-span-2">
-              Foto: {producto.imagen_credito}{' '}
-              {producto.imagen_licencia_url && (
-                <a href={producto.imagen_licencia_url} target="_blank" rel="noreferrer" className="underline">
-                  Licencia
-                </a>
-              )}
-              {producto.imagen_fuente_url && (
-                <a href={producto.imagen_fuente_url} target="_blank" rel="noreferrer" className="ml-1 underline">
-                  Fuente
-                </a>
-              )}
-            </p>
+            <details className="col-span-1 mt-1 min-w-0 text-[10px] leading-tight text-gray-500 sm:col-span-2">
+              <summary className="w-fit cursor-pointer rounded-md py-1 underline decoration-dotted underline-offset-2">
+                Crédito y licencia de la foto
+              </summary>
+              <p className="mt-1 break-words">
+                Foto: {producto.imagen_credito}{' '}
+                {producto.imagen_licencia_url && (
+                  <a href={producto.imagen_licencia_url} target="_blank" rel="noreferrer" className="underline">
+                    Licencia
+                  </a>
+                )}
+                {producto.imagen_fuente_url && (
+                  <a href={producto.imagen_fuente_url} target="_blank" rel="noreferrer" className="ml-1 underline">
+                    Fuente
+                  </a>
+                )}
+              </p>
+            </details>
           )}
 
           <p className="col-span-1 mt-1 text-sm text-gray-500 sm:col-span-2">
