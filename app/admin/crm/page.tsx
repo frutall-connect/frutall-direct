@@ -518,6 +518,7 @@ export default function AdminCRMPage() {
                 <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Ficha del cliente</p>
                 <h2 className="mt-1 text-2xl font-black">{seleccionado.empresa || 'Sin empresa'}</h2>
                 <p className="text-slate-600">{seleccionado.contacto || 'Contacto no indicado'}</p>
+                <Link href={`/admin/crm/${seleccionado.id}`} className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-emerald-800 hover:underline">Abrir ficha completa →</Link>
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Email</p><p className="mt-1 break-all font-semibold">{seleccionado.email || '—'}</p></div>
                   <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Teléfono</p><p className="mt-1 font-semibold">{seleccionado.telefono || '—'}</p></div>

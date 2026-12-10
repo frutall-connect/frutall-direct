@@ -10,6 +10,9 @@ BEGIN
   IF pg_catalog.to_regprocedure('public.frutall_rol_comercial()') IS NULL THEN
     RAISE EXCEPTION 'No existe public.frutall_rol_comercial(); instala primero las funciones de permisos comerciales';
   END IF;
+  IF pg_catalog.to_regclass('public.frutall_condiciones_comerciales') IS NULL THEN
+    RAISE EXCEPTION 'No existe public.frutall_condiciones_comerciales; revisa la instalación comercial antes de instalar el CRM';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema='public' AND table_name='perfiles' AND column_name='id' AND data_type='uuid'
@@ -76,12 +79,17 @@ BEGIN
     'clientes', COALESCE((
       SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
         'id',p.id,'empresa',p.empresa,'contacto',p.contacto,'telefono',p.telefono,
+        'direccion',p.direccion,'cif',p.cif,
         'email',u.email,'fecha_alta',u.created_at,'fecha_cumpleanos',m.fecha_cumpleanos,
-        'fecha_proxima_visita',m.fecha_proxima_visita,'notas',COALESCE(m.notas,''))
+        'fecha_proxima_visita',m.fecha_proxima_visita,'notas',COALESCE(m.notas,''),
+        'autorizado',COALESCE(c.autorizado,false),'tarjeta',COALESCE(c.tarjeta,false),
+        'contra_entrega',COALESCE(c.contra_entrega,false),'aplazado',COALESCE(c.aplazado,false),
+        'predeterminado',c.predeterminado)
         ORDER BY p.empresa NULLS LAST, p.contacto NULLS LAST, p.id)
       FROM public.perfiles p
       LEFT JOIN auth.users u ON u.id=p.id
       LEFT JOIN public.frutall_crm_clientes m ON m.cliente_id=p.id
+      LEFT JOIN public.frutall_condiciones_comerciales c ON c.cliente_id=p.id
       WHERE p.rol::text='cliente'
     ), '[]'::jsonb),
     'recordatorios', COALESCE((
