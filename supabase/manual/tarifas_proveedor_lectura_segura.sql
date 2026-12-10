@@ -9,8 +9,21 @@ SECURITY DEFINER
 SET search_path = ''
 SET row_security = off
 AS $fn$
+DECLARE
+  v_rol text;
 BEGIN
-  IF COALESCE(public.frutall_rol_comercial(), '') NOT IN ('admin', 'superadmin', 'almacen') THEN
+  IF COALESCE(auth.role(), '') <> 'authenticated' OR auth.uid() IS NULL THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Autenticación requerida';
+  END IF;
+
+  -- Esta RPC es de solo lectura. No llamar aquí a frutall_rol_comercial(),
+  -- porque su SELECT ... FOR SHARE no se permite en una transacción read-only.
+  SELECT pg_catalog.lower(pg_catalog.btrim(p.rol::text))
+    INTO v_rol
+  FROM public.perfiles AS p
+  WHERE p.id = auth.uid();
+
+  IF COALESCE(v_rol, '') NOT IN ('admin', 'superadmin', 'almacen') THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Rol no autorizado para leer tarifas de proveedor';
   END IF;
 
