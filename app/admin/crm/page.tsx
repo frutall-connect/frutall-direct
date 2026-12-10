@@ -505,10 +505,10 @@ export default function AdminCRMPage() {
               <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
                 <div className="flex items-start justify-between gap-3"><div><h2 className="flex items-center gap-2 text-xl font-black"><AlertTriangle size={20} className="text-amber-700" /> Alertas de compra habitual</h2><p className="mt-1 text-sm text-slate-600">Señales para revisar: compara los últimos 30 días con la media mensual de los 60 anteriores. No generan acciones automáticas.</p></div><span className="rounded-full bg-amber-200 px-3 py-1 text-sm font-black">{estadisticas.alertas.length}</span></div>
                 <div className="mt-4 divide-y divide-amber-200">
-                  {estadisticas.alertas.slice(0, 12).map((alerta, index) => <button key={`${alerta.clienteId}-${alerta.producto}-${index}`} type="button" onClick={() => setSeleccionadoId(alerta.clienteId)} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left hover:bg-amber-100/60">
+                  {estadisticas.alertas.slice(0, 12).map((alerta, index) => <Link key={`${alerta.clienteId}-${alerta.producto}-${index}`} href={`/admin/crm/${alerta.clienteId}`} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left hover:bg-amber-100/60">
                     <span><strong>{alerta.empresa}</strong><span className="text-slate-600"> · {alerta.producto}</span></span>
-                    <span className="text-sm font-bold text-amber-900">−{alerta.caida}% · {alerta.anterior.toFixed(1)} → {alerta.actual}</span>
-                  </button>)}
+                    <span className="flex flex-wrap items-center gap-x-3 text-sm"><strong className="text-amber-900">−{alerta.caida}% · {alerta.anterior.toFixed(1)} → {alerta.actual}</strong><span className="font-bold text-emerald-800">Abrir ficha →</span></span>
+                  </Link>)}
                   {!estadisticas.alertas.length && <p className="py-5 text-sm text-slate-600">Todavía no hay suficientes compras repetidas para detectar cambios de hábito.</p>}
                 </div>
               </section>
