@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import MobileLayout from '@/components/layout/MobileLayout'
 import BottomNav from '@/components/layout/BottomNav'
@@ -16,6 +16,9 @@ export default function AdminProductosPage() {
   const [productos, setProductos] =
     useState<any[]>([])
 
+  const [busquedaProductos, setBusquedaProductos] = useState('')
+  const [filtroProductos, setFiltroProductos] = useState<'todos' | 'pendientes' | 'compra' | 'temporada' | 'ofertas'>('todos')
+
   const [ofertas, setOfertas] =
     useState<any[]>([])
 
@@ -30,6 +33,34 @@ export default function AdminProductosPage() {
 
   const [variedades, setVariedades] =
     useState<any[]>([])
+
+  const productosFiltrados = useMemo(() => {
+    const termino = busquedaProductos.trim().toLocaleLowerCase('es-ES')
+    const ahora = Date.now()
+    const ofertasActivas = new Set(ofertas
+      .filter(oferta => oferta.activa === true
+        && oferta.inicio_at && new Date(oferta.inicio_at).getTime() <= ahora
+        && oferta.fin_at && new Date(oferta.fin_at).getTime() > ahora)
+      .map(oferta => oferta.producto_id))
+
+    return productos.filter(producto => {
+      const coincideTexto = !termino
+        || `${producto.nombre || ''} ${producto.categorias?.nombre || ''}`.toLocaleLowerCase('es-ES').includes(termino)
+      if (!coincideTexto) return false
+
+      const precio = Number(producto.precio)
+      const stock = Number(producto.stock)
+      const pendiente = !Number.isFinite(precio) || precio <= 0
+        || !Number.isFinite(stock) || stock <= 0 || !producto.unidad
+      const comprable = producto.disponible === true && !pendiente
+
+      if (filtroProductos === 'pendientes') return pendiente
+      if (filtroProductos === 'compra') return comprable
+      if (filtroProductos === 'temporada') return producto.es_de_temporada === true
+      if (filtroProductos === 'ofertas') return ofertasActivas.has(producto.id)
+      return true
+    })
+  }, [busquedaProductos, filtroProductos, ofertas, productos])
 
 const [previewImagen, setPreviewImagen] =
   useState('')
@@ -954,7 +985,41 @@ const [previewImagen, setPreviewImagen] =
 
           <div className="px-4 space-y-4">
 
-            {productos.map(
+            <section aria-label="Buscar y filtrar productos" className="rounded-2xl bg-gray-50 p-4">
+              <label htmlFor="buscar-admin-productos" className="sr-only">Buscar producto por nombre o categoría</label>
+              <input
+                id="buscar-admin-productos"
+                type="search"
+                value={busquedaProductos}
+                onChange={event => setBusquedaProductos(event.currentTarget.value)}
+                placeholder="Buscar producto o categoría…"
+                className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
+              />
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar catálogo">
+                {([
+                  ['todos', 'Todos'],
+                  ['pendientes', 'Pendiente precio/stock'],
+                  ['compra', 'Compra habilitada'],
+                  ['temporada', 'Temporada'],
+                  ['ofertas', 'Oferta activa']
+                ] as const).map(([valor, etiqueta]) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    aria-pressed={filtroProductos === valor}
+                    onClick={() => setFiltroProductos(valor)}
+                    className={`shrink-0 rounded-full px-3 py-2 text-xs font-bold ${filtroProductos === valor ? 'bg-green-700 text-white' : 'bg-white text-gray-700'}`}
+                  >
+                    {etiqueta}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-gray-500" aria-live="polite">
+                {productosFiltrados.length} de {productos.length} productos
+              </p>
+            </section>
+
+            {productosFiltrados.map(
               (producto) => (
 
                 <div
@@ -1092,6 +1157,12 @@ const [previewImagen, setPreviewImagen] =
                 </div>
 
               )
+            )}
+
+            {productosFiltrados.length === 0 && (
+              <p className="rounded-2xl bg-gray-50 p-5 text-sm text-gray-600">
+                No hay productos que coincidan con esta búsqueda y filtro.
+              </p>
             )}
 
           </div>
