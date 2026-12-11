@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 
 export default function ConfirmarCuenta() {
-  const [estado, setEstado] = useState<'cargando' | 'listo' | 'incompleto' | 'error'>('cargando')
+  const [estado, setEstado] = useState<'cargando' | 'listo' | 'incompleto' | 'pendiente' | 'error'>('cargando')
 
   useEffect(() => {
     let cancelado = false
@@ -49,6 +49,12 @@ export default function ConfirmarCuenta() {
           <div className="mt-6">
             <p role="status">Cuenta confirmada. Revisa y completa tus datos comerciales.</p>
             <Link href="/cuenta" className="block mt-4 font-bold text-green-700">Ir a Mi Cuenta</Link>
+          </div>
+        )}
+        {estado === 'pendiente' && (
+          <div className="mt-6">
+            <p role="status">Correo confirmado. Un administrador revisará los datos de empresa y autorizará el acceso al catálogo.</p>
+            <Link href="/login?estado=pendiente" className="block mt-4 font-bold text-green-700">Volver al acceso</Link>
           </div>
         )}
         {estado === 'error' && (

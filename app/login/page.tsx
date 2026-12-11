@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
 import { supabase } from '@/lib/supabaseClient'
@@ -37,6 +37,12 @@ export default function LoginPage() {
   const [ocupado, setOcupado] = useState(false)
   const ocupadoRef = useRef(false)
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('estado') === 'pendiente') {
+      setMensaje('Tu cuenta está pendiente de revisión. Un administrador comprobará los datos de empresa y autorizará el acceso; hasta entonces no se muestra el catálogo.')
+    }
+  }, [])
+
   async function login() {
     if (ocupadoRef.current) return
     ocupadoRef.current = true
@@ -45,7 +51,11 @@ export default function LoginPage() {
     setErrorAcceso('')
     try {
       const resultado = await iniciarSesion(email, password)
-      window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
+      if (resultado === 'pendiente') {
+        setMensaje('Tu cuenta está pendiente de revisión. Un administrador comprobará los datos de empresa y autorizará el acceso; hasta entonces no se muestra el catálogo.')
+      } else {
+        window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
+      }
     } catch {
       console.error('Error al iniciar sesión o preparar el perfil')
       setErrorAcceso('No se pudo iniciar sesión o preparar el perfil. Comprueba tus credenciales y vuelve a intentarlo; si ya tienes sesión, revisa Mi Cuenta.')
@@ -71,7 +81,9 @@ export default function LoginPage() {
       if (resultado === 'incompleto_registro') {
         setErrorAcceso('Completa los cinco datos comerciales obligatorios.')
       } else if (resultado === 'confirmacion_pendiente') {
-        setMensaje('Si el registro está disponible, revisa tu correo para confirmar la cuenta. Después podrás iniciar sesión, también desde otro dispositivo.')
+        setMensaje('Revisa tu correo para confirmar la cuenta. Después, un administrador comprobará los datos de empresa y autorizará el acceso al catálogo.')
+      } else if (resultado === 'pendiente') {
+        setMensaje('Solicitud recibida. Un administrador comprobará los datos de empresa y autorizará el acceso; hasta entonces no se muestra el catálogo.')
       } else {
         window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
       }

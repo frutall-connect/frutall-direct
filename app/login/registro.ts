@@ -26,31 +26,42 @@ export function datosDelRegistro(metadata: unknown): DatosComerciales | null {
   return Object.values(valores).every(Boolean) ? valores : null
 }
 
-async function prepararPerfil() {
+async function prepararPerfil(): Promise<'listo' | 'incompleto' | 'pendiente'> {
   const { data, error } = await supabase.auth.getUser()
   if (error) throw error
   if (!data.user) throw new Error('No hay una sesión autenticada')
 
   const perfil = await cargarPerfilComercial(data.user.id)
   if (perfil) {
-    return perfil.rol !== 'cliente' || Object.values(perfil.datos).every(valor => valor.trim())
-      ? 'listo'
-      : 'incompleto'
+    if (perfil.rol === 'cliente' && !Object.values(perfil.datos).every(valor => valor.trim())) return 'incompleto'
+    return comprobarAutorizacion(perfil.rol)
   }
 
   const datos = datosDelRegistro(data.user.user_metadata)
   if (!datos) return 'incompleto'
 
   const resultado = await guardarPerfilComercial(data.user.id, datos, false)
-  if (resultado === 'guardado') return 'listo'
+  if (resultado === 'guardado') return comprobarAutorizacion('cliente')
   if (resultado === 'conflicto') {
     const existente = await cargarPerfilComercial(data.user.id)
     if (!existente) throw new Error('No se pudo consultar el perfil creado')
-    return existente.rol !== 'cliente' || Object.values(existente.datos).every(valor => valor.trim())
-      ? 'listo'
-      : 'incompleto'
+    if (existente.rol === 'cliente' && !Object.values(existente.datos).every(valor => valor.trim())) return 'incompleto'
+    return comprobarAutorizacion(existente.rol)
   }
   throw new Error('No se pudo confirmar la creación del perfil')
+}
+
+async function comprobarAutorizacion(rol: string): Promise<'listo' | 'pendiente'> {
+  if (rol.trim().toLowerCase() !== 'cliente') return 'listo'
+  const { data, error } = await supabase.rpc('frutall_mis_modalidades')
+  if (error) throw error
+  if (data && typeof data === 'object' && 'autorizado' in data && data.autorizado === true) return 'listo'
+  return 'pendiente'
+}
+
+async function cerrarSesionPendiente(resultado: 'listo' | 'incompleto' | 'pendiente') {
+  if (resultado === 'pendiente') await supabase.auth.signOut()
+  return resultado
 }
 
 export async function registrarCliente(
@@ -69,13 +80,13 @@ export async function registrarCliente(
   })
   if (error) throw error
   if (!data.session) return 'confirmacion_pendiente'
-  return prepararPerfil()
+  return cerrarSesionPendiente(await prepararPerfil())
 }
 
 export async function iniciarSesion(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) throw error
-  return prepararPerfil()
+  return cerrarSesionPendiente(await prepararPerfil())
 }
 
 export async function confirmarRegistro(accessToken: string) {
@@ -88,5 +99,5 @@ export async function confirmarRegistro(accessToken: string) {
   if (!sesion.user || sesion.user.id !== data.user.id) {
     throw new Error('La sesión no coincide con la confirmación')
   }
-  return prepararPerfil()
+  return cerrarSesionPendiente(await prepararPerfil())
 }

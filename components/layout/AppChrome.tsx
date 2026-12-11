@@ -51,6 +51,8 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
   const [grupoAbierto, setGrupoAbierto] = useState<MenuGroupId | null>(null)
   const [autenticado, setAutenticado] = useState(false)
   const [rol, setRol] = useState('')
+  const [accesoCargado, setAccesoCargado] = useState(false)
+  const [accesoPermitido, setAccesoPermitido] = useState(false)
 
   useEffect(() => {
     setMenuAbierto(false)
@@ -59,37 +61,77 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let vigente = true
+    const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback']
+    const esRutaPublica = rutasPublicas.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
 
-    async function cargarSesion() {
-      const { data } = await supabase.auth.getUser()
-      if (!vigente) return
-      setAutenticado(Boolean(data.user))
-      if (!data.user) {
-        setRol('')
+    async function validarAcceso() {
+      if (esRutaPublica) {
+        setAccesoPermitido(true)
+        setAccesoCargado(true)
+        const { data } = await supabase.auth.getUser()
+        if (vigente) setAutenticado(Boolean(data.user))
         return
       }
-      const { data: rolActual } = await supabase.rpc('frutall_rol_comercial')
-      if (vigente && typeof rolActual === 'string') setRol(rolActual.trim().toLowerCase())
+
+      setAccesoCargado(false)
+      setAccesoPermitido(false)
+      const { data: authData } = await supabase.auth.getUser()
+      if (!vigente) return
+      if (!authData.user) {
+        setAutenticado(false)
+        setRol('')
+        setAccesoCargado(true)
+        router.replace('/login')
+        return
+      }
+
+      setAutenticado(true)
+      const { data: rolActual, error: errorRol } = await supabase.rpc('frutall_rol_comercial')
+      if (!vigente) return
+      if (errorRol || typeof rolActual !== 'string') {
+        await supabase.auth.signOut()
+        if (vigente) {
+          setAccesoCargado(true)
+          router.replace('/login')
+        }
+        return
+      }
+
+      const normalizado = rolActual.trim().toLowerCase()
+      let autorizado = ['admin', 'superadmin', 'almacen'].includes(normalizado)
+      if (normalizado === 'cliente') {
+        const { data: permisos, error: errorPermisos } = await supabase.rpc('frutall_mis_modalidades')
+        autorizado = !errorPermisos && Boolean(permisos && typeof permisos === 'object'
+          && 'autorizado' in permisos && permisos.autorizado === true)
+      }
+
+      if (!vigente) return
+      if (!autorizado) {
+        await supabase.auth.signOut()
+        if (vigente) {
+          setAutenticado(false)
+          setRol('')
+          setAccesoCargado(true)
+          router.replace('/login?estado=pendiente')
+        }
+        return
+      }
+
+      setRol(normalizado)
+      setAccesoPermitido(true)
+      setAccesoCargado(true)
     }
 
-    void cargarSesion()
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAutenticado(Boolean(session?.user))
-      setRol('')
-      if (!session?.user) {
-        return
-      }
-      window.setTimeout(async () => {
-        const { data: rolActual } = await supabase.rpc('frutall_rol_comercial')
-        if (vigente && typeof rolActual === 'string') setRol(rolActual.trim().toLowerCase())
-      }, 0)
+    void validarAcceso()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      window.setTimeout(() => { if (vigente) void validarAcceso() }, 0)
     })
 
     return () => {
       vigente = false
       subscription.unsubscribe()
     }
-  }, [])
+  }, [pathname, router])
 
   useEffect(() => {
     if (!menuAbierto) return
@@ -104,6 +146,17 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
   const mostrarCabecera = !rutasSinCabecera.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
   const esAdmin = rol === 'admin' || rol === 'superadmin'
   const esAlmacen = rol === 'almacen'
+
+  const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback']
+  const esRutaPublica = rutasPublicas.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
+
+  if (!esRutaPublica && (!accesoCargado || !accesoPermitido)) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-white p-6 text-center text-slate-600">
+        Comprobando autorización de acceso…
+      </main>
+    )
+  }
 
   async function cerrarSesion() {
     await supabase.auth.signOut()
