@@ -57,7 +57,10 @@ export default function PickingPage() {
         .from('productos')
         .select('id, ubicaciones ( codigo, tipo )')
         .in('id', productoIds)
-      if (errorUbicaciones) console.error('No se pudieron leer las ubicaciones de picking', errorUbicaciones)
+      if (errorUbicaciones) {
+        console.error('No se pudieron leer las ubicaciones de picking', errorUbicaciones)
+        setErrorPicking('No se pudieron leer las zonas y ubicaciones. La lista se muestra igualmente, pero comprueba las ubicaciones antes de iniciar el recorrido.')
+      }
       for (const fila of (filas ?? []) as unknown as { id: string; ubicaciones: Ubicacion | Ubicacion[] | null }[]) {
         const ubicacion = Array.isArray(fila.ubicaciones) ? fila.ubicaciones[0] : fila.ubicaciones
         if (ubicacion) ubicaciones.set(fila.id, ubicacion)
@@ -117,6 +120,12 @@ export default function PickingPage() {
   }, [productosFiltrados])
 
   const totalPreparados = productos.filter(producto => preparados[producto.clave]).length
+  const productosSinUbicacion = useMemo(
+    () => [...new Map(productos
+      .filter(producto => producto.ubicacion === 'SIN UBICACIÓN' || producto.tipo === 'Sin zona')
+      .map(producto => [producto.producto_id, producto])).values()],
+    [productos]
+  )
   const progreso = productos.length ? Math.round(totalPreparados / productos.length * 100) : 0
   const resumenPedidos = useMemo(() => {
     const resumen = new Map<string, { pedido_id: string; referencias: number; preparadas: number }>()
@@ -165,6 +174,14 @@ export default function PickingPage() {
         </header>
 
         {errorPicking && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">{errorPicking}</p>}
+        {!cargando && !errorPicking && productosSinUbicacion.length > 0 && <section role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+          <h2 className="font-black">Hay productos sin ubicación configurada</h2>
+          <p className="mt-1 text-sm">{productosSinUbicacion.length} producto(s) de esta preparación no tienen zona/cámara o código de ubicación. Aparecen al final del recorrido y conviene asignarles ubicación antes de empezar.</p>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+            {productosSinUbicacion.slice(0, 6).map(producto => <li key={producto.producto_id}>{producto.nombre}</li>)}
+            {productosSinUbicacion.length > 6 && <li>y {productosSinUbicacion.length - 6} más</li>}
+          </ul>
+        </section>}
 
         <section aria-label="Resumen del picking" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
