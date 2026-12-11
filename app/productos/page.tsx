@@ -287,9 +287,12 @@ const busquedaUrl =
         setProductos([])
         return
       }
+      // Supabase's query-string parser cannot infer the two public/authenticated
+      // select shapes from this runtime branch. Keep a single normalized row type.
+      const productosCatalogo = data as unknown as any[]
 
       const instante = new Date().toISOString()
-      const { data: ofertasActivas } = await supabase
+      const { data: ofertasActivasRaw } = await supabase
         .from('ofertas_home')
         .select(conSesion
           ? 'producto_id, precio_oferta, precio_referencia, inicio_at, fin_at'
@@ -299,13 +302,14 @@ const busquedaUrl =
         .gt('fin_at', instante)
         .order('inicio_at', { ascending: false })
 
+      const ofertasActivas = (ofertasActivasRaw || []) as unknown as any[]
       const ofertasPorProducto = new Map<string, any>()
-      for (const oferta of ofertasActivas || []) {
+      for (const oferta of ofertasActivas) {
         if (!ofertasPorProducto.has(oferta.producto_id)) ofertasPorProducto.set(oferta.producto_id, oferta)
       }
 
       if (!conSesion) {
-        setProductos(data.map(producto => ({
+        setProductos(productosCatalogo.map(producto => ({
           ...producto,
           precio: null,
           precio_oferta: null,
@@ -319,7 +323,7 @@ const busquedaUrl =
       const { data: preciosCliente, error: errorPrecios } = await supabase.rpc('frutall_mis_precios')
       if (errorPrecios) {
         // Con sesión se puede mostrar la tarifa general si el usuario no tiene reglas propias.
-        setProductos(data.map(producto => {
+        setProductos(productosCatalogo.map(producto => {
           const oferta = ofertasPorProducto.get(producto.id)
           const ofertaUtilizable = oferta && producto.disponible === true
             && Number(producto.stock) >= 1 && Boolean(producto.unidad)
@@ -343,7 +347,7 @@ const busquedaUrl =
           }
         }
       }
-      setProductos(data.map(producto => {
+      setProductos(productosCatalogo.map(producto => {
         const oferta = ofertasPorProducto.get(producto.id)
         const precioAplicado = precios.get(producto.id) ?? Number(producto.precio)
         const ofertaAplicada = oferta
