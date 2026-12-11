@@ -211,10 +211,6 @@ export default function AdminPedidosPage() {
                     Pendiente
                   </option>
 
-                  <option value="pagado">
-                    Pagado
-                  </option>
-
                   <option value="preparando">
                     Preparando
                   </option>
