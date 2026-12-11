@@ -91,6 +91,7 @@ function ProductosContenido() {
     useState('')
 
   const [cargando, setCargando] = useState(true)
+  const [usuarioAutenticado, setUsuarioAutenticado] = useState(false)
   const [errorCatalogo, setErrorCatalogo] = useState('')
   const [sinonimosCatalogo, setSinonimosCatalogo] = useState<SinonimoCatalogo[]>([])
   const [usuarioFavoritosId, setUsuarioFavoritosId] = useState<string | null>(null)
@@ -123,6 +124,18 @@ const busquedaUrl =
   }
 
 }, [busquedaUrl])
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const conSesion = Boolean(session?.user)
+      setUsuarioAutenticado(conSesion)
+      if (!conSesion) setProductos(actual => actual.map(producto => ({
+        ...producto, precio: null, precio_oferta: null, precio_referencia_oferta: null, precio_tipo: null
+      })))
+      void cargarProductos()
+    })
+    return () => subscription.unsubscribe()
+  }, [])
 
   useEffect(() => {
     let vigente = true
@@ -238,6 +251,10 @@ const busquedaUrl =
     setCargando(true)
     setErrorCatalogo('')
     try {
+      const { data: authData } = await supabase.auth.getUser()
+      const conSesion = Boolean(authData.user)
+      setUsuarioAutenticado(conSesion)
+
       const { data: categorias, error: errorCategorias } = await supabase
         .from('categorias')
         .select('id, nombre, icono')
@@ -248,14 +265,15 @@ const busquedaUrl =
 
       const { data, error } = await supabase
         .from('productos')
-        .select(`
-          *,
-          categorias (
-            nombre,
-            color,
-            icono
-          )
-        `)
+        .select(conSesion ? `
+            *,
+            categorias ( nombre, color, icono )
+          ` : `
+            id, nombre, descripcion, categoria, imagen, disponible, categoria_id, imagen_url,
+            visible_catalogo, es_de_temporada, stock, unidad,
+            imagen_credito, imagen_licencia_url, imagen_fuente_url,
+            categorias ( nombre, color, icono )
+          `)
         .eq('visible_catalogo', true)
 
       if (error) {
@@ -273,7 +291,9 @@ const busquedaUrl =
       const instante = new Date().toISOString()
       const { data: ofertasActivas } = await supabase
         .from('ofertas_home')
-        .select('producto_id, precio_oferta, precio_referencia, inicio_at, fin_at')
+        .select(conSesion
+          ? 'producto_id, precio_oferta, precio_referencia, inicio_at, fin_at'
+          : 'producto_id, inicio_at, fin_at')
         .eq('activa', true)
         .lte('inicio_at', instante)
         .gt('fin_at', instante)
@@ -284,9 +304,21 @@ const busquedaUrl =
         if (!ofertasPorProducto.has(oferta.producto_id)) ofertasPorProducto.set(oferta.producto_id, oferta)
       }
 
+      if (!conSesion) {
+        setProductos(data.map(producto => ({
+          ...producto,
+          precio: null,
+          precio_oferta: null,
+          precio_referencia_oferta: null,
+          precio_tipo: null,
+          es_oferta_activa: ofertasPorProducto.has(producto.id)
+        })))
+        return
+      }
+
       const { data: preciosCliente, error: errorPrecios } = await supabase.rpc('frutall_mis_precios')
       if (errorPrecios) {
-        // Sin sesión, se aplica el precio promocional público mientras siga vigente.
+        // Con sesión se puede mostrar la tarifa general si el usuario no tiene reglas propias.
         setProductos(data.map(producto => {
           const oferta = ofertasPorProducto.get(producto.id)
           const ofertaUtilizable = oferta && producto.disponible === true
@@ -321,7 +353,8 @@ const busquedaUrl =
           precio: precioAplicado,
           precio_oferta: ofertaAplicada ? oferta.precio_oferta : null,
           precio_referencia_oferta: ofertaAplicada ? oferta.precio_referencia : null,
-          precio_tipo: ofertaAplicada ? 'oferta' : 'tarifa'
+          precio_tipo: ofertaAplicada ? 'oferta' : 'tarifa',
+          es_oferta_activa: Boolean(oferta)
         }
       }))
     } catch (error) {
@@ -423,9 +456,11 @@ const busquedaUrl =
 
   const productosOfertasDia = useMemo(
     () => mostrarInicioCompacto
-      ? productosFiltradosOrdenados.filter(producto => Number(producto.precio_oferta) > 0)
+      ? productosFiltradosOrdenados.filter(producto => usuarioAutenticado
+        ? Number(producto.precio_oferta) > 0
+        : producto.es_oferta_activa === true)
       : [],
-    [productosFiltradosOrdenados, mostrarInicioCompacto]
+    [productosFiltradosOrdenados, mostrarInicioCompacto, usuarioAutenticado]
   )
 
   const idsOfertasDia = useMemo(
@@ -690,7 +725,7 @@ const busquedaUrl =
                 Ofertas del día
               </h2>
               {productosOfertasDia.map(producto => (
-                <ProductHorizontalCard key={producto.id} producto={producto} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
+                <ProductHorizontalCard key={producto.id} producto={producto} autenticado={usuarioAutenticado} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
               ))}
             </section>
           )}
@@ -700,25 +735,28 @@ const busquedaUrl =
                 Productos de temporada
               </h2>
               {productosTemporada.map(producto => (
-                <ProductHorizontalCard key={producto.id} producto={producto} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
+                <ProductHorizontalCard key={producto.id} producto={producto} autenticado={usuarioAutenticado} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
               ))}
             </section>
           )}
 
-          {productosTemporada.length > 0 && productosRestoCatalogo.some(sePuedeComprar) && (
+          {usuarioAutenticado && productosTemporada.length > 0 && productosRestoCatalogo.some(sePuedeComprar) && (
             <h2 className="pt-3 text-xl font-black text-gray-900">Otros productos disponibles</h2>
           )}
-          {productosRestoCatalogo.filter(sePuedeComprar).map(producto => (
-            <ProductHorizontalCard key={producto.id} producto={producto} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
+          {!usuarioAutenticado && !mostrarInicioCompacto && productosFiltradosOrdenados.map(producto => (
+            <ProductHorizontalCard key={producto.id} producto={producto} autenticado={false} favorito={idsFavoritos.has(producto.id)} />
+          ))}
+          {usuarioAutenticado && productosRestoCatalogo.filter(sePuedeComprar).map(producto => (
+            <ProductHorizontalCard key={producto.id} producto={producto} autenticado favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
           ))}
 
-          {productosRestoCatalogo.some(producto => !sePuedeComprar(producto)) && (
+          {usuarioAutenticado && productosRestoCatalogo.some(producto => !sePuedeComprar(producto)) && (
             <section aria-labelledby="productos-pendientes-titulo" className="space-y-4 pt-3">
               <h2 id="productos-pendientes-titulo" className="text-xl font-black text-gray-900">
                 Resto del catálogo · precio o stock pendiente
               </h2>
               {productosRestoCatalogo.filter(producto => !sePuedeComprar(producto)).map(producto => (
-                <ProductHorizontalCard key={producto.id} producto={producto} favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
+                <ProductHorizontalCard key={producto.id} producto={producto} autenticado favorito={idsFavoritos.has(producto.id)} onAlternarFavorito={usuarioFavoritosId ? alternarFavorito : undefined} />
               ))}
             </section>
           )}
@@ -727,7 +765,7 @@ const busquedaUrl =
 
         {/* BARRA FLOTANTE */}
 
-        {items.length > 0 && (
+        {usuarioAutenticado && items.length > 0 && (
 
           <div
             className="

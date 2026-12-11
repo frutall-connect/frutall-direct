@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 
 import MobileLayout
   from '@/components/layout/MobileLayout'
@@ -40,6 +41,7 @@ function modalidadesValidas(value: unknown): value is Modalidades {
 
 export default function CarritoPage() {
 
+  const [sesionVerificada, setSesionVerificada] = useState<boolean | null>(null)
   const [modalidades, setModalidades] = useState<Modalidades | null>(null)
   const [metodoPago, setMetodoPago] = useState<MetodoPago | ''>('')
   const [errorModalidades, setErrorModalidades] = useState('')
@@ -88,9 +90,22 @@ export default function CarritoPage() {
   )
 
   useEffect(() => {
+    let vigente = true
+    async function verificarSesion() {
+      const { data } = await supabase.auth.getUser()
+      if (vigente) setSesionVerificada(Boolean(data.user))
+    }
+    void verificarSesion()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (vigente) setSesionVerificada(Boolean(session?.user))
+    })
+    return () => { vigente = false; subscription.unsubscribe() }
+  }, [])
+
+  useEffect(() => {
     let activo = true
     async function actualizarPreciosCliente() {
-      if (items.length === 0) return
+      if (sesionVerificada !== true || items.length === 0) return
       const { data, error } = await supabase.rpc('frutall_mis_precios')
       if (!activo || error || !Array.isArray(data)) return
       const precios = new Map<string, number>()
@@ -111,7 +126,7 @@ export default function CarritoPage() {
     }
     void actualizarPreciosCliente()
     return () => { activo = false }
-  }, [items, setItems])
+  }, [items, setItems, sesionVerificada])
 
   useEffect(() => {
     let activo = true
@@ -272,6 +287,17 @@ export default function CarritoPage() {
       enCurso.current = false
       setProcesando(false)
     }
+  }
+
+  if (sesionVerificada !== true) {
+    return <MobileLayout>
+      <main className="mx-auto min-h-[65vh] max-w-xl px-5 py-16 text-center">
+        <h1 className="text-3xl font-black">Tu carrito</h1>
+        <p className="mt-3 text-gray-600">Inicia sesión para consultar tus precios y continuar con la compra.</p>
+        <Link href="/login" className="mt-6 inline-flex rounded-2xl bg-green-700 px-6 py-3 font-black text-white">Iniciar sesión</Link>
+      </main>
+      <BottomNav />
+    </MobileLayout>
   }
 
   return (

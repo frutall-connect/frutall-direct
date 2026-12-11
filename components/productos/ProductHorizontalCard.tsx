@@ -1,18 +1,21 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 
 import { useCartStore } from '@/store/cartStore'
 import ProductImage from './ProductImage'
 
 interface Props {
   producto: any
+  autenticado: boolean
   favorito?: boolean
   onAlternarFavorito?: (productoId: string) => void
 }
 
 export default function ProductHorizontalCard({
   producto,
+  autenticado,
   favorito = false,
   onAlternarFavorito
 }: Props) {
@@ -30,7 +33,8 @@ export default function ProductHorizontalCard({
   const stockEnCarrito = items
     .filter(item => item.id === producto.id)
     .reduce((total, item) => total + item.cantidad, 0)
-  const puedeComprar = producto.disponible === true
+  const puedeComprar = autenticado
+    && producto.disponible === true
     && Number.isFinite(precio)
     && precio > 0
     && Number.isFinite(stock)
@@ -142,16 +146,18 @@ export default function ProductHorizontalCard({
           </div>
 
           <div className="min-w-0 text-left sm:col-start-2 sm:row-start-1 sm:w-28 sm:text-right">
-            <p className="break-words text-sm font-black leading-tight text-green-700 sm:text-xl">
-              {precio > 0
-                ? <span className="whitespace-nowrap">{precio.toFixed(2)} €</span>
-                : <><span className="block">Precio</span><span className="block">pendiente</span></>}
-            </p>
-            {Number(producto.precio_oferta) > 0 && (
-              <p className="mt-1 text-xs text-gray-400 line-through">
-                {Number(producto.precio_referencia_oferta).toFixed(2)} €
+            {autenticado ? <>
+              <p className="break-words text-sm font-black leading-tight text-green-700 sm:text-xl">
+                {precio > 0
+                  ? <span className="whitespace-nowrap">{precio.toFixed(2)} €</span>
+                  : <><span className="block">Precio</span><span className="block">pendiente</span></>}
               </p>
-            )}
+              {Number(producto.precio_oferta) > 0 && (
+                <p className="mt-1 text-xs text-gray-400 line-through">
+                  {Number(producto.precio_referencia_oferta).toFixed(2)} €
+                </p>
+              )}
+            </> : <Link href="/login" className="inline-block text-left text-xs font-bold leading-tight text-emerald-800 underline sm:text-right">Inicia sesión para ver el precio</Link>}
             {producto.unidad && (
               <p className="text-xs text-gray-400">/ {producto.unidad}</p>
             )}
@@ -197,7 +203,7 @@ export default function ProductHorizontalCard({
 
           {/* CANTIDAD */}
 
-          <div
+          {autenticado && <div
             className="
               flex
               items-center
@@ -239,28 +245,16 @@ export default function ProductHorizontalCard({
               +
             </button>
 
-          </div>
+          </div>}
 
           {/* BOTÓN */}
 
-          <button
-
+          {!autenticado ? <Link href="/login" className="rounded-2xl bg-emerald-700 px-4 py-2 text-center text-sm font-bold text-white">Inicia sesión para comprar</Link> : <button
             onClick={() => {
-
               if (!puedeComprar) return
-
-              addItem({
-
-                ...producto,
-
-                cantidad
-
-              })
-
+              addItem({ ...producto, cantidad })
               alert('Añadido')
-
             }}
-
             disabled={!puedeAñadir}
             title={!puedeComprar ? 'Se habilitará cuando tenga precio y stock' : stockEnCarrito + cantidad > stockMaximo ? 'La cantidad supera el stock disponible' : undefined}
             className={`rounded-2xl px-4 py-2 font-bold ${puedeAñadir
@@ -268,7 +262,7 @@ export default function ProductHorizontalCard({
               : 'cursor-not-allowed bg-gray-300 text-gray-600'}`}
           >
             {!puedeComprar ? 'No disponible' : puedeAñadir ? 'Añadir' : 'Stock máximo'}
-          </button>
+          </button>}
 
         </div>
 

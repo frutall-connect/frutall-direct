@@ -10,12 +10,12 @@ import ProductImage from '@/components/productos/ProductImage'
 type OfertaVisible = {
   id: string
   producto_id: string
-  precio_oferta: number
-  precio_referencia: number
+  precio_oferta: number | null
+  precio_referencia: number | null
   inicio_at: string
   fin_at: string
   producto: any
-  precio_actual: number
+  precio_actual: number | null
   oferta_aplicada: boolean
 }
 
@@ -23,6 +23,7 @@ type Props = { modo?: 'carrusel' | 'lista' }
 
 export default function AppleOffer({ modo = 'carrusel' }: Props) {
   const [ofertas, setOfertas] = useState<OfertaVisible[]>([])
+  const [autenticado, setAutenticado] = useState(false)
   const [reloj, setReloj] = useState(() => Date.now())
   const carrusel = useRef<HTMLDivElement>(null)
   const addItem = useCartStore(state => state.addItem)
@@ -32,22 +33,28 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
 
     async function cargarOfertas() {
       const instante = new Date().toISOString()
-      const [{ data, error }, preciosResult] = await Promise.all([
-        supabase.from('ofertas_home').select(`
-          id, producto_id, precio_oferta, precio_referencia, inicio_at, fin_at,
-          productos ( id, nombre, precio, stock, unidad, disponible, imagen, imagen_url )
-        `)
-          .eq('activa', true)
-          .lte('inicio_at', instante)
-          .gt('fin_at', instante)
-          .order('inicio_at', { ascending: false }),
-        supabase.rpc('frutall_mis_precios')
-      ])
+      const { data: authData } = await supabase.auth.getUser()
+      const conSesion = Boolean(authData.user)
+      if (!activa) return
+      setAutenticado(conSesion)
+      const columnas = conSesion
+        ? `id, producto_id, precio_oferta, precio_referencia, inicio_at, fin_at,
+           productos ( id, nombre, precio, stock, unidad, disponible, visible_catalogo, imagen, imagen_url )`
+        : `id, producto_id, inicio_at, fin_at,
+           productos ( id, nombre, stock, unidad, disponible, visible_catalogo, imagen, imagen_url )`
+      const { data, error } = await supabase.from('ofertas_home')
+        .select(columnas)
+        .eq('activa', true)
+        .lte('inicio_at', instante)
+        .gt('fin_at', instante)
+        .order('inicio_at', { ascending: false })
 
       if (!activa || error || !data) return
 
+      let preciosResult: { data: unknown; error: unknown } | null = null
+      if (conSesion) preciosResult = await supabase.rpc('frutall_mis_precios')
       const precios = new Map<string, number>()
-      if (!preciosResult.error && Array.isArray(preciosResult.data)) {
+      if (preciosResult && !preciosResult.error && Array.isArray(preciosResult.data)) {
         for (const fila of preciosResult.data as { producto_id?: unknown; precio?: unknown }[]) {
           const precio = Number(fila.precio)
           if (typeof fila.producto_id === 'string' && Number.isFinite(precio) && precio > 0) {
@@ -59,6 +66,17 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
       const porProducto = new Map<string, OfertaVisible>()
       for (const fila of data as any[]) {
         const producto = Array.isArray(fila.productos) ? fila.productos[0] : fila.productos
+        if (!producto || producto.visible_catalogo !== true) continue
+        if (!conSesion) {
+          if (porProducto.has(fila.producto_id)) continue
+          porProducto.set(fila.producto_id, {
+            id: fila.id, producto_id: fila.producto_id,
+            precio_oferta: null, precio_referencia: null,
+            inicio_at: fila.inicio_at, fin_at: fila.fin_at, producto,
+            precio_actual: null, oferta_aplicada: false
+          })
+          continue
+        }
         const oferta = Number(fila.precio_oferta)
         const referencia = Number(fila.precio_referencia)
         if (!producto || producto.disponible !== true || Number(producto.stock) < 1
@@ -94,6 +112,63 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
     return () => window.clearInterval(timer)
   }, [])
 
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) {
+        setAutenticado(false)
+        setOfertas([])
+      }
+      void cargarOfertasActualizadas()
+    })
+    return () => subscription.unsubscribe()
+  }, [])
+
+  async function cargarOfertasActualizadas() {
+    const instante = new Date().toISOString()
+    const { data: authData } = await supabase.auth.getUser()
+    const conSesion = Boolean(authData.user)
+    setAutenticado(conSesion)
+    const columnas = conSesion
+      ? 'id, producto_id, precio_oferta, precio_referencia, inicio_at, fin_at, productos ( id, nombre, precio, stock, unidad, disponible, visible_catalogo, imagen, imagen_url )'
+      : 'id, producto_id, inicio_at, fin_at, productos ( id, nombre, stock, unidad, disponible, visible_catalogo, imagen, imagen_url )'
+    const { data, error } = await supabase.from('ofertas_home').select(columnas)
+      .eq('activa', true).lte('inicio_at', instante).gt('fin_at', instante).order('inicio_at', { ascending: false })
+    if (error || !data) { setOfertas([]); return }
+    let preciosResult: { data: unknown; error: unknown } | null = null
+    if (conSesion) preciosResult = await supabase.rpc('frutall_mis_precios')
+    const precios = new Map<string, number>()
+    if (preciosResult && !preciosResult.error && Array.isArray(preciosResult.data)) {
+      for (const fila of preciosResult.data as { producto_id?: unknown; precio?: unknown }[]) {
+        const precio = Number(fila.precio)
+        if (typeof fila.producto_id === 'string' && Number.isFinite(precio) && precio > 0) precios.set(fila.producto_id, precio)
+      }
+    }
+    const porProducto = new Map<string, OfertaVisible>()
+    for (const fila of data as any[]) {
+      const producto = Array.isArray(fila.productos) ? fila.productos[0] : fila.productos
+      if (!producto || producto.visible_catalogo !== true) continue
+      if (!conSesion) {
+        if (!porProducto.has(fila.producto_id)) porProducto.set(fila.producto_id, {
+          id: fila.id, producto_id: fila.producto_id, precio_oferta: null, precio_referencia: null,
+          inicio_at: fila.inicio_at, fin_at: fila.fin_at, producto, precio_actual: null, oferta_aplicada: false
+        })
+        continue
+      }
+      const oferta = Number(fila.precio_oferta), referencia = Number(fila.precio_referencia)
+      if (producto.disponible !== true || Number(producto.stock) < 1 || Number(producto.precio) <= 0 || !producto.unidad
+        || !Number.isFinite(oferta) || oferta <= 0 || oferta >= Number(producto.precio)
+        || !Number.isFinite(referencia) || referencia <= oferta || porProducto.has(fila.producto_id)) continue
+      const precioPersonalizado = precios.get(fila.producto_id)
+      porProducto.set(fila.producto_id, {
+        id: fila.id, producto_id: fila.producto_id, precio_oferta: oferta, precio_referencia: referencia,
+        inicio_at: fila.inicio_at, fin_at: fila.fin_at, producto,
+        precio_actual: precioPersonalizado ?? oferta,
+        oferta_aplicada: precioPersonalizado === undefined || Math.abs(precioPersonalizado - oferta) < 0.005
+      })
+    }
+    setOfertas([...porProducto.values()])
+  }
+
   const ofertasVigentes = ofertas.filter(oferta => new Date(oferta.fin_at).getTime() > reloj)
 
   if (ofertasVigentes.length === 0) {
@@ -107,6 +182,7 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
   }
 
   function agregar(oferta: OfertaVisible) {
+    if (!autenticado || oferta.precio_actual === null) return
     addItem({
       id: oferta.producto.id,
       nombre: oferta.producto.nombre,
@@ -122,7 +198,8 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
   }
 
   const tarjeta = (oferta: OfertaVisible) => {
-    const descuento = Math.round((1 - oferta.precio_oferta / oferta.precio_referencia) * 100)
+    const descuento = oferta.precio_oferta && oferta.precio_referencia
+      ? Math.round((1 - oferta.precio_oferta / oferta.precio_referencia) * 100) : null
     return (
       <article key={oferta.id} className={`flex gap-3 rounded-3xl border border-orange-100 bg-white p-3 shadow-sm ${modo === 'carrusel' ? 'w-[min(88vw,360px)] shrink-0 snap-start' : ''}`}>
         <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-gray-50 sm:h-28 sm:w-28">
@@ -130,7 +207,9 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between">
           <div>
-            {oferta.oferta_aplicada ? (
+            {!autenticado ? (
+              <span className="inline-flex rounded-full bg-orange-100 px-2.5 py-1 text-xs font-black text-orange-900">Oferta vigente</span>
+            ) : oferta.oferta_aplicada ? (
               <span className="inline-flex rounded-full bg-red-600 px-2.5 py-1 text-xs font-black text-white">−{descuento}%</span>
             ) : (
               <span className="inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-xs font-black text-blue-900">Precio pactado</span>
@@ -139,17 +218,14 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
           </div>
           <div className="mt-2 flex items-end justify-between gap-2">
             <div>
-              <p className="text-lg font-black text-green-700">{oferta.precio_actual.toFixed(2)} €</p>
-              {oferta.oferta_aplicada ? (
-                <p className="text-xs text-gray-400 line-through">{oferta.precio_referencia.toFixed(2)} €</p>
-              ) : (
-                <p className="text-[10px] leading-tight text-gray-500">Oferta general: {oferta.precio_oferta.toFixed(2)} €</p>
-              )}
+              {autenticado && oferta.precio_actual !== null ? <>
+                <p className="text-lg font-black text-green-700">{oferta.precio_actual.toFixed(2)} €</p>
+                {oferta.oferta_aplicada && oferta.precio_referencia !== null && <p className="text-xs text-gray-400 line-through">{oferta.precio_referencia.toFixed(2)} €</p>}
+                {!oferta.oferta_aplicada && oferta.precio_oferta !== null && <p className="text-[10px] leading-tight text-gray-500">Oferta general: {oferta.precio_oferta.toFixed(2)} €</p>}
+              </> : <Link href="/login" className="text-sm font-bold text-emerald-800 underline">Inicia sesión para ver el precio</Link>}
               <p className="text-[10px] text-gray-500">/{oferta.producto.unidad} · hasta {new Date(oferta.fin_at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>
             </div>
-            <button type="button" onClick={() => agregar(oferta)} className="shrink-0 rounded-xl bg-green-700 px-3 py-2 text-sm font-bold text-white">
-              Añadir
-            </button>
+            {autenticado && <button type="button" onClick={() => agregar(oferta)} className="shrink-0 rounded-xl bg-green-700 px-3 py-2 text-sm font-bold text-white">Añadir</button>}
           </div>
         </div>
       </article>
