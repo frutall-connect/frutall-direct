@@ -8,26 +8,31 @@ type ErrorProps = {
 }
 
 const REINTENTO_MIN_MS = 60_000
-const ESPERA_REINTENTO_MS = 1_200
+const ESPERA_REINTENTO_MS = 1_000
 
 export default function ErrorPage({ error, reset }: ErrorProps) {
-  const [reintentoAutomatico, setReintentoAutomatico] = useState(false)
+  const [estadoReintento, setEstadoReintento] = useState<'intentando' | 'fallido'>('intentando')
 
   useEffect(() => {
     const ruta = window.location.pathname
-    const clave = `frutall:error-retry:${ruta}:${error.digest || 'sin-digest'}`
+    // Limitamos por ruta, no por digest: un error cambiante tampoco debe crear
+    // una cadena de recargas automáticas.
+    const clave = `frutall:error-retry:${ruta}`
     let temporizador: number | undefined
 
     try {
       const ultimoIntento = Number(window.sessionStorage.getItem(clave) || 0)
       if (Date.now() - ultimoIntento >= REINTENTO_MIN_MS) {
         window.sessionStorage.setItem(clave, String(Date.now()))
-        setReintentoAutomatico(true)
-        temporizador = window.setTimeout(reset, ESPERA_REINTENTO_MS)
+        setEstadoReintento('intentando')
+        temporizador = window.setTimeout(() => window.location.reload(), ESPERA_REINTENTO_MS)
+      } else {
+        setEstadoReintento('fallido')
       }
     } catch {
       // Si el almacenamiento del navegador está bloqueado, dejamos disponible
       // el reintento manual sin arriesgar una recarga repetitiva.
+      setEstadoReintento('fallido')
     }
 
     return () => {
@@ -41,14 +46,14 @@ export default function ErrorPage({ error, reset }: ErrorProps) {
         <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FrutALL Direct</p>
         <h1 className="mt-3 text-2xl font-black text-slate-900">No se pudo cargar esta pantalla</h1>
         <p className="mt-3 text-slate-600">
-          {reintentoAutomatico
-            ? 'Estamos intentando recuperarla automáticamente. Espera un momento.'
-            : 'Puedes volver a intentarlo. Si el problema continúa, vuelve al inicio y avísanos.'}
+          {estadoReintento === 'intentando'
+            ? 'Estamos actualizando la pantalla para intentar recuperarla. Espera un momento.'
+            : 'La actualización automática no ha resuelto el problema. Puedes volver a intentarlo o ir al inicio.'}
         </p>
         {error.digest && <p className="mt-3 text-xs text-slate-400">Referencia: {error.digest}</p>}
         <button
           type="button"
-          onClick={reset}
+          onClick={() => window.location.reload()}
           className="mt-6 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white hover:bg-emerald-800"
         >
           Reintentar ahora
