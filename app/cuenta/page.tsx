@@ -451,6 +451,7 @@ export default function CuentaPage() {
                         contacto: actual.contacto.trim() ? actual.contacto : sugerencia.contacto,
                         telefono: actual.telefono.trim() ? actual.telefono : sugerencia.telefono,
                         direccion: actual.direccion.trim() ? actual.direccion : sugerencia.direccion,
+                        poblacion: actual.poblacion.trim() ? actual.poblacion : sugerencia.poblacion,
                         cif: actual.cif.trim() ? actual.cif : sugerencia.cif
                       }))}
                       className="text-sm font-bold text-green-700"
@@ -477,6 +478,23 @@ export default function CuentaPage() {
                       />
                     </div>
                   ))}
+                  <div>
+                    <label htmlFor="perfil-poblacion" className="block text-sm font-bold mb-1">Población *</label>
+                    <input
+                      id="perfil-poblacion"
+                      type="text"
+                      autoComplete="address-level2"
+                      maxLength={120}
+                      value={datos.poblacion}
+                      required
+                      disabled={guardando || conflicto}
+                      onChange={(event) => {
+                        setDatos({ ...datos, poblacion: event.currentTarget.value })
+                        setExito('')
+                      }}
+                      className="w-full p-4 rounded-2xl bg-gray-100"
+                    />
+                  </div>
                   <button
                     type="submit"
                     disabled={guardando || conflicto}

@@ -11,6 +11,7 @@ export type CondicionesCliente = {
   contacto: string | null
   telefono: string | null
   direccion: string | null
+  poblacion: string | null
   cif: string | null
   email?: string | null
   autorizado: boolean

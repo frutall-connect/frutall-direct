@@ -23,6 +23,7 @@ const datos = {
   contacto: 'Contacto',
   telefono: '123456789',
   direccion: 'Dirección',
+  poblacion: 'Cáceres',
   cif: 'CIF'
 }
 
@@ -37,6 +38,7 @@ describe('perfil comercial', () => {
       contacto: '',
       telefono: '   ',
       direccion: ' Calle 1 ',
+      poblacion: '',
       cif: '123'
     })).toEqual(['empresa', 'contacto', 'telefono'])
     expect(validarDatosComerciales(datos)).toEqual([])
@@ -47,12 +49,12 @@ describe('perfil comercial', () => {
 
   it('carga el perfil propio y presenta los campos nulos vacíos', async () => {
     mocks.maybeSingle.mockResolvedValueOnce({
-      data: { rol: 'cliente', empresa: 'Empresa', contacto: null, telefono: null, direccion: null, cif: null },
+      data: { rol: 'cliente', empresa: 'Empresa', contacto: null, telefono: null, direccion: null, poblacion: null, cif: null },
       error: null
     })
     expect(await cargarPerfilComercial('usuario-1')).toEqual({
       rol: 'cliente',
-      datos: { empresa: 'Empresa', contacto: '', telefono: '', direccion: '', cif: '' }
+      datos: { empresa: 'Empresa', contacto: '', telefono: '', direccion: '', poblacion: '', cif: '' }
     })
     expect(mocks.from).toHaveBeenCalledWith('perfiles')
     expect(mocks.eq).toHaveBeenCalledWith('id', 'usuario-1')

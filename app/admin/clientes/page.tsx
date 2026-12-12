@@ -344,10 +344,7 @@ export default function AdminClientesPage() {
                         </p>
 
                         <p className="font-bold">
-                          {
-                            cliente.direccion
-                            || 'No disponible'
-                          }
+                          {[cliente.direccion, cliente.poblacion].filter(Boolean).join(', ') || 'No disponible'}
                         </p>
 
                       </div>

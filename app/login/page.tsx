@@ -29,6 +29,9 @@ export default function LoginPage() {
   const [direccion, setDireccion] =
     useState('')
 
+  const [poblacion, setPoblacion] =
+    useState('')
+
   const [cif, setCif] =
     useState('')
 
@@ -75,11 +78,11 @@ export default function LoginPage() {
       const resultado = await registrarCliente(
         email,
         password,
-        { empresa, contacto, telefono, direccion, cif },
+        { empresa, contacto, telefono, direccion, poblacion, cif },
         `${window.location.origin}/auth/confirmar`
       )
       if (resultado === 'incompleto_registro') {
-        setErrorAcceso('Completa los cinco datos comerciales obligatorios.')
+        setErrorAcceso('Completa los seis datos comerciales obligatorios.')
       } else if (resultado === 'confirmacion_pendiente') {
         setMensaje('Revisa tu correo para confirmar la cuenta. Después, un administrador comprobará los datos de empresa y autorizará el acceso al catálogo.')
       } else if (resultado === 'pendiente') {
@@ -87,9 +90,11 @@ export default function LoginPage() {
       } else {
         window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
       }
-    } catch {
-      console.error('Error al registrar o preparar el perfil')
-      setErrorAcceso('No se pudo completar el registro o guardar el perfil. Si ya confirmaste tu cuenta, intenta iniciar sesión y revisa Mi Cuenta.')
+    } catch (error) {
+      const fallo = error as { code?: string; message?: string }
+      console.error('Error al registrar o preparar el perfil:', { code: fallo?.code, message: fallo?.message })
+      const codigo = fallo?.code ? ` (código ${fallo.code})` : ''
+      setErrorAcceso(`No se pudo completar el registro o guardar el perfil${codigo}. Si la cuenta ya se creó, inicia sesión y completa los datos en Mi Cuenta.`)
     } finally {
       ocupadoRef.current = false
       setOcupado(false)
@@ -271,6 +276,18 @@ export default function LoginPage() {
                   rounded-2xl
                   bg-gray-100
                 "
+              />
+
+              <input
+                type="text"
+                placeholder="Población"
+                aria-label="Población, obligatoria"
+                autoComplete="address-level2"
+                required
+                maxLength={120}
+                value={poblacion}
+                onChange={(e) => setPoblacion(e.target.value)}
+                className="w-full p-4 rounded-2xl bg-gray-100"
               />
 
               <input

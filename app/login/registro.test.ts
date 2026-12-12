@@ -19,7 +19,9 @@ vi.mock('@/lib/supabaseClient', () => ({
 }))
 vi.mock('@/app/cuenta/perfilComercial', () => ({
   cargarPerfilComercial: mocks.cargarPerfilComercial,
-  guardarPerfilComercial: mocks.guardarPerfilComercial
+  guardarPerfilComercial: mocks.guardarPerfilComercial,
+  validarDatosComerciales: (perfil: Record<string, string | null>) =>
+    ['empresa', 'contacto', 'telefono', 'direccion', 'cif'].filter(campo => !perfil[campo]?.trim())
 }))
 
 import { confirmarRegistro, datosDelRegistro, iniciarSesion, registrarCliente } from './registro'
@@ -29,6 +31,7 @@ const datos = {
   contacto: 'Contacto',
   telefono: '123456789',
   direccion: 'Dirección',
+  poblacion: 'Cáceres',
   cif: 'CIF'
 }
 const user = {

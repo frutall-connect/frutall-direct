@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabaseClient'
 import {
   cargarPerfilComercial,
   guardarPerfilComercial,
+  validarDatosComerciales,
   type DatosComerciales
 } from '@/app/cuenta/perfilComercial'
 
@@ -13,6 +14,7 @@ export function datosDelRegistro(metadata: unknown): DatosComerciales | null {
     || !('contacto' in datos) || typeof datos.contacto !== 'string'
     || !('telefono' in datos) || typeof datos.telefono !== 'string'
     || !('direccion' in datos) || typeof datos.direccion !== 'string'
+    || !('poblacion' in datos) || typeof datos.poblacion !== 'string'
     || !('cif' in datos) || typeof datos.cif !== 'string') {
     return null
   }
@@ -21,6 +23,7 @@ export function datosDelRegistro(metadata: unknown): DatosComerciales | null {
     contacto: datos.contacto.trim(),
     telefono: datos.telefono.trim(),
     direccion: datos.direccion.trim(),
+    poblacion: datos.poblacion.trim(),
     cif: datos.cif.trim()
   }
   return Object.values(valores).every(Boolean) ? valores : null
@@ -33,7 +36,7 @@ async function prepararPerfil(): Promise<'listo' | 'incompleto' | 'pendiente'> {
 
   const perfil = await cargarPerfilComercial(data.user.id)
   if (perfil) {
-    if (perfil.rol === 'cliente' && !Object.values(perfil.datos).every(valor => valor.trim())) return 'incompleto'
+    if (perfil.rol === 'cliente' && validarDatosComerciales(perfil.datos).length > 0) return 'incompleto'
     return comprobarAutorizacion(perfil.rol)
   }
 
@@ -45,7 +48,7 @@ async function prepararPerfil(): Promise<'listo' | 'incompleto' | 'pendiente'> {
   if (resultado === 'conflicto') {
     const existente = await cargarPerfilComercial(data.user.id)
     if (!existente) throw new Error('No se pudo consultar el perfil creado')
-    if (existente.rol === 'cliente' && !Object.values(existente.datos).every(valor => valor.trim())) return 'incompleto'
+    if (existente.rol === 'cliente' && validarDatosComerciales(existente.datos).length > 0) return 'incompleto'
     return comprobarAutorizacion(existente.rol)
   }
   throw new Error('No se pudo confirmar la creación del perfil')

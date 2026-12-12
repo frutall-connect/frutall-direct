@@ -19,6 +19,7 @@ const datos = {
   contacto: 'Contacto',
   telefono: '123',
   direccion: 'Calle',
+  poblacion: 'Cáceres',
   cif: 'CIF'
 }
 

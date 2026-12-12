@@ -5,6 +5,7 @@ export type DatosComerciales = {
   contacto: string
   telefono: string
   direccion: string
+  poblacion: string
   cif: string
 }
 
@@ -13,6 +14,7 @@ export const datosComercialesVacios: DatosComerciales = {
   contacto: '',
   telefono: '',
   direccion: '',
+  poblacion: '',
   cif: ''
 }
 
@@ -36,7 +38,7 @@ export function validarDatosComerciales(
 export async function cargarPerfilComercial(usuarioId: string) {
   const { data, error } = await supabase
     .from('perfiles')
-    .select('rol, empresa, contacto, telefono, direccion, cif')
+    .select('rol, empresa, contacto, telefono, direccion, poblacion, cif')
     .eq('id', usuarioId)
     .maybeSingle()
 
@@ -50,6 +52,7 @@ export async function cargarPerfilComercial(usuarioId: string) {
       contacto: typeof data.contacto === 'string' ? data.contacto : '',
       telefono: typeof data.telefono === 'string' ? data.telefono : '',
       direccion: typeof data.direccion === 'string' ? data.direccion : '',
+      poblacion: typeof data.poblacion === 'string' ? data.poblacion : '',
       cif: typeof data.cif === 'string' ? data.cif : ''
     }
   }
@@ -65,6 +68,7 @@ export async function guardarPerfilComercial(
     contacto: datos.contacto.trim(),
     telefono: datos.telefono.trim(),
     direccion: datos.direccion.trim(),
+    poblacion: datos.poblacion.trim(),
     cif: datos.cif.trim()
   }
 
