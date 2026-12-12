@@ -56,6 +56,12 @@ export default function AdminPage() {
       titulo: 'Tarifas',
       href: '/admin/tarifas',
       emoji: '💰'
+    },
+
+    {
+      titulo: 'Documentos de prueba',
+      href: '/admin/documentos-prueba',
+      emoji: '📄'
     }
 
   ]
