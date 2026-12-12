@@ -34,6 +34,7 @@ const datos = {
   poblacion: 'Cáceres',
   cif: 'CIF'
 }
+const aceptacionPrueba = { condiciones: true, avisoPrivacidadLeido: true }
 const user = {
   id: 'usuario-1',
   email_confirmed_at: '2026-01-01T00:00:00Z',
@@ -50,7 +51,7 @@ beforeEach(() => {
 describe('registro y autenticación', () => {
   it('valida los cinco campos antes de crear la cuenta', async () => {
     for (const campo of Object.keys(datos) as (keyof typeof datos)[]) {
-      expect(await registrarCliente('correo', 'clave', { ...datos, [campo]: ' ' }, 'https://example.test/auth/confirmar'))
+      expect(await registrarCliente('correo', 'clave', { ...datos, [campo]: ' ' }, 'https://example.test/auth/confirmar', aceptacionPrueba))
         .toBe('incompleto_registro')
     }
     expect(mocks.signUp).not.toHaveBeenCalled()
@@ -58,12 +59,23 @@ describe('registro y autenticación', () => {
 
   it('conserva los datos en metadatos y no escribe el perfil sin sesión', async () => {
     mocks.signUp.mockResolvedValue({ data: { user, session: null }, error: null })
-    expect(await registrarCliente('correo', 'clave', { ...datos, empresa: ' Empresa ' }, 'https://example.test/auth/confirmar'))
+    expect(await registrarCliente('correo', 'clave', { ...datos, empresa: ' Empresa ' }, 'https://example.test/auth/confirmar', aceptacionPrueba))
       .toBe('confirmacion_pendiente')
     expect(mocks.signUp).toHaveBeenCalledWith({
       email: 'correo',
       password: 'clave',
-      options: { data: { datos_comerciales: datos }, emailRedirectTo: 'https://example.test/auth/confirmar' }
+      options: {
+        data: {
+          datos_comerciales: datos,
+          aceptacion_documentos_prueba: {
+            version: 'demo-2026-12-12',
+            condiciones_uso_aceptadas_solo_demo: true,
+            aviso_privacidad_abierto_solo_demo: true,
+            fecha: expect.any(String)
+          }
+        },
+        emailRedirectTo: 'https://example.test/auth/confirmar'
+      }
     })
     expect(mocks.getUser).not.toHaveBeenCalled()
     expect(mocks.guardarPerfilComercial).not.toHaveBeenCalled()
@@ -77,7 +89,7 @@ describe('registro y autenticación', () => {
 
   it('prepara el perfil si el alta devuelve inmediatamente una sesión autenticada', async () => {
     mocks.signUp.mockResolvedValue({ data: { user, session: { user } }, error: null })
-    expect(await registrarCliente('correo', 'clave', datos, 'https://example.test')).toBe('listo')
+    expect(await registrarCliente('correo', 'clave', datos, 'https://example.test', aceptacionPrueba)).toBe('listo')
     expect(mocks.guardarPerfilComercial).toHaveBeenCalledWith('usuario-1', datos, false)
   })
 
@@ -134,7 +146,7 @@ describe('registro y autenticación', () => {
   it('propaga errores de autenticación y de perfil', async () => {
     const error = new Error('fallo')
     mocks.signUp.mockResolvedValue({ data: { session: null }, error })
-    await expect(registrarCliente('correo', 'clave', datos, 'https://example.test')).rejects.toThrow('fallo')
+    await expect(registrarCliente('correo', 'clave', datos, 'https://example.test', aceptacionPrueba)).rejects.toThrow('fallo')
     mocks.signInWithPassword.mockResolvedValue({ error: null })
     mocks.cargarPerfilComercial.mockRejectedValue(error)
     await expect(iniciarSesion('correo', 'clave')).rejects.toThrow('fallo')

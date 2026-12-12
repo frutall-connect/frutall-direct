@@ -71,15 +71,30 @@ export async function registrarCliente(
   email: string,
   password: string,
   datos: DatosComerciales,
-  redirectTo: string
+  redirectTo: string,
+  aceptacionPrueba: { condiciones: boolean; avisoPrivacidadLeido: boolean }
 ) {
+  if (!aceptacionPrueba.condiciones || !aceptacionPrueba.avisoPrivacidadLeido) return 'documentos_no_aceptados'
   const comerciales = datosDelRegistro({ datos_comerciales: datos })
   if (!comerciales) return 'incompleto_registro'
+
+  const fechaAceptacionDemo = new Date().toISOString()
 
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { datos_comerciales: comerciales }, emailRedirectTo: redirectTo }
+    options: {
+      data: {
+        datos_comerciales: comerciales,
+        aceptacion_documentos_prueba: {
+          version: 'demo-2026-12-12',
+          condiciones_uso_aceptadas_solo_demo: true,
+          aviso_privacidad_abierto_solo_demo: true,
+          fecha: fechaAceptacionDemo
+        }
+      },
+      emailRedirectTo: redirectTo
+    }
   })
   if (error) throw error
   if (!data.session) return 'confirmacion_pendiente'

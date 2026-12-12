@@ -35,6 +35,9 @@ export default function LoginPage() {
   const [cif, setCif] =
     useState('')
 
+  const [aceptaCondicionesPrueba, setAceptaCondicionesPrueba] = useState(false)
+  const [confirmaPrivacidadPrueba, setConfirmaPrivacidadPrueba] = useState(false)
+
   const [mensaje, setMensaje] = useState('')
   const [errorAcceso, setErrorAcceso] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -70,6 +73,10 @@ export default function LoginPage() {
 
   async function register() {
     if (ocupadoRef.current) return
+    if (!aceptaCondicionesPrueba || !confirmaPrivacidadPrueba) {
+      setErrorAcceso('Para continuar en esta demostración, revisa y marca las dos casillas de documentación de prueba.')
+      return
+    }
     ocupadoRef.current = true
     setOcupado(true)
     setMensaje('')
@@ -79,10 +86,13 @@ export default function LoginPage() {
         email,
         password,
         { empresa, contacto, telefono, direccion, poblacion, cif },
-        `${window.location.origin}/auth/confirmar`
+        `${window.location.origin}/auth/confirmar`,
+        { condiciones: aceptaCondicionesPrueba, avisoPrivacidadLeido: confirmaPrivacidadPrueba }
       )
       if (resultado === 'incompleto_registro') {
         setErrorAcceso('Completa los seis datos comerciales obligatorios.')
+      } else if (resultado === 'documentos_no_aceptados') {
+        setErrorAcceso('Marca las casillas de prueba para continuar.')
       } else if (resultado === 'confirmacion_pendiente') {
         setMensaje('Revisa tu correo para confirmar la cuenta. Después, un administrador comprobará los datos de empresa y autorizará el acceso al catálogo.')
       } else if (resultado === 'pendiente') {
@@ -94,7 +104,10 @@ export default function LoginPage() {
       const fallo = error as { code?: string; message?: string }
       console.error('Error al registrar o preparar el perfil:', { code: fallo?.code, message: fallo?.message })
       const codigo = fallo?.code ? ` (código ${fallo.code})` : ''
-      setErrorAcceso(`No se pudo completar el registro o guardar el perfil${codigo}. Si la cuenta ya se creó, inicia sesión y completa los datos en Mi Cuenta.`)
+      const explicacion = fallo?.code === 'signup_disabled'
+        ? 'Las altas de usuario están desactivadas en Supabase. Un administrador debe habilitarlas para esta prueba.'
+        : 'Si la cuenta ya se creó, inicia sesión y completa los datos en Mi Cuenta.'
+      setErrorAcceso(`No se pudo completar el registro o guardar el perfil${codigo}. ${explicacion}`)
     } finally {
       ocupadoRef.current = false
       setOcupado(false)
@@ -201,6 +214,20 @@ export default function LoginPage() {
 
             <>
               <p className="text-sm text-gray-500">Necesitamos estos datos para abrir tu cuenta. Después podrás completar por separado los datos fiscales y añadir uno o varios establecimientos de entrega.</p>
+
+              <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                <p className="font-black">Documentos de prueba · sin valor jurídico</p>
+                <p className="mt-1">Estos borradores son solo para enseñar el flujo a Justo. No son condiciones legales vigentes ni una base válida para contratar o tratar datos.</p>
+                <Link href="/documentos-prueba" target="_blank" rel="noreferrer" className="mt-2 inline-block font-bold underline">Ver todos los documentos de prueba</Link>
+                <label className="mt-4 flex items-start gap-3">
+                  <input type="checkbox" checked={aceptaCondicionesPrueba} onChange={event => setAceptaCondicionesPrueba(event.currentTarget.checked)} className="mt-1" />
+                  <span>Para probar la pantalla, acepto las <a href="/documentos-prueba/02_Condiciones_plataforma.docx" target="_blank" rel="noreferrer" className="font-bold underline">condiciones de uso de prueba</a>. Esta marca no tiene efecto legal. *</span>
+                </label>
+                <label className="mt-3 flex items-start gap-3">
+                  <input type="checkbox" checked={confirmaPrivacidadPrueba} onChange={event => setConfirmaPrivacidadPrueba(event.currentTarget.checked)} className="mt-1" />
+                  <span>Para probar la pantalla, confirmo que he abierto el <a href="/documentos-prueba/05_Aviso_privacidad.docx" target="_blank" rel="noreferrer" className="font-bold underline">aviso de privacidad de prueba</a>. No es un consentimiento válido de protección de datos. *</span>
+                </label>
+              </section>
 
               <input
                 type="text"
@@ -414,6 +441,10 @@ export default function LoginPage() {
             </button>
 
           )}
+
+          <Link href="/documentos-prueba" className="block w-full text-center text-sm font-bold text-green-700 underline">
+            Ver documentos de prueba de la aplicación
+          </Link>
 
         </div>
 
