@@ -61,7 +61,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let vigente = true
-    const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback']
+    const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba']
     const esRutaPublica = rutasPublicas.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
 
     async function validarAcceso() {
@@ -142,12 +142,12 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', cerrarConEscape)
   }, [menuAbierto])
 
-  const rutasSinCabecera = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback']
+  const rutasSinCabecera = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba']
   const mostrarCabecera = !rutasSinCabecera.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
   const esAdmin = rol === 'admin' || rol === 'superadmin'
   const esAlmacen = rol === 'almacen'
 
-  const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback']
+  const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba']
   const esRutaPublica = rutasPublicas.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
 
   if (!esRutaPublica && (!accesoCargado || !accesoPermitido)) {
