@@ -17,7 +17,7 @@ export default function DocumentosPruebaPage() {
       <header className="mt-5">
         <p className="text-sm font-black uppercase tracking-wide text-emerald-800">FRUTALL Direct · demostración</p>
         <h1 className="mt-2 text-3xl font-black text-slate-950">Documentos de prueba</h1>
-        <p className="mt-3 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-bold text-red-900">Todos los archivos están marcados «DOCUMENTO DE PRUEBA — SIN VALOR JURÍDICO». Son borradores para que Justo vea el flujo de la aplicación. No deben firmarse, presentarse a clientes ni usarse para contratar, facturar o girar recibos.</p>
+        <p className="mt-3 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-bold text-red-900">Todos los archivos están marcados «DOCUMENTO DE PRUEBA — SIN VALOR JURÍDICO». Son borradores para ver el flujo de la aplicación. No deben firmarse, presentarse a clientes ni usarse para contratar, facturar o girar recibos.</p>
       </header>
       <ul className="mt-6 space-y-3">
         {documentos.map(documento => <li key={documento.archivo} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
