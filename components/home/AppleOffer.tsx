@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
+import { verificarAccesoCatalogo } from '@/lib/catalogAccess'
 import { useCartStore } from '@/store/cartStore'
 import ProductImage from '@/components/productos/ProductImage'
 
@@ -36,7 +37,13 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
       const { data: authData } = await supabase.auth.getUser()
       const conSesion = Boolean(authData.user)
       if (!activa) return
-      setAutenticado(conSesion)
+      const autorizado = await verificarAccesoCatalogo()
+      if (!activa) return
+      setAutenticado(autorizado)
+      if (!autorizado) {
+        setOfertas([])
+        return
+      }
       const columnas = conSesion
         ? `id, producto_id, precio_oferta, precio_referencia, inicio_at, fin_at,
            productos ( id, nombre, precio, stock, unidad, disponible, visible_catalogo, imagen, imagen_url )`
@@ -127,7 +134,9 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
     const instante = new Date().toISOString()
     const { data: authData } = await supabase.auth.getUser()
     const conSesion = Boolean(authData.user)
-    setAutenticado(conSesion)
+    const autorizado = await verificarAccesoCatalogo()
+    setAutenticado(autorizado)
+    if (!autorizado) { setOfertas([]); return }
     const columnas = conSesion
       ? 'id, producto_id, precio_oferta, precio_referencia, inicio_at, fin_at, productos ( id, nombre, precio, stock, unidad, disponible, visible_catalogo, imagen, imagen_url )'
       : 'id, producto_id, inicio_at, fin_at, productos ( id, nombre, stock, unidad, disponible, visible_catalogo, imagen, imagen_url )'

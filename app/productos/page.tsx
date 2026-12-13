@@ -16,6 +16,7 @@ import MobileLayout from '@/components/layout/MobileLayout'
 import BottomNav from '@/components/layout/BottomNav'
 
 import { supabase } from '@/lib/supabaseClient'
+import { verificarAccesoCatalogo } from '@/lib/catalogAccess'
 
 import { useCartStore } from '@/store/cartStore'
 
@@ -254,6 +255,16 @@ const busquedaUrl =
       const { data: authData } = await supabase.auth.getUser()
       const conSesion = Boolean(authData.user)
       setUsuarioAutenticado(conSesion)
+      const autorizado = await verificarAccesoCatalogo()
+      if (!autorizado) {
+        setProductos([])
+        setCategoriasTienda([])
+        setErrorCatalogo(conSesion
+          ? 'Tu cuenta está pendiente de autorización administrativa. El catálogo, los precios y las ofertas estarán disponibles cuando se apruebe.'
+          : 'Inicia sesión con una cuenta autorizada para consultar el catálogo, los precios y las ofertas.')
+        return
+      }
+      setErrorCatalogo('')
 
       const { data: categorias, error: errorCategorias } = await supabase
         .from('categorias')
@@ -306,18 +317,6 @@ const busquedaUrl =
       const ofertasPorProducto = new Map<string, any>()
       for (const oferta of ofertasActivas) {
         if (!ofertasPorProducto.has(oferta.producto_id)) ofertasPorProducto.set(oferta.producto_id, oferta)
-      }
-
-      if (!conSesion) {
-        setProductos(productosCatalogo.map(producto => ({
-          ...producto,
-          precio: null,
-          precio_oferta: null,
-          precio_referencia_oferta: null,
-          precio_tipo: null,
-          es_oferta_activa: ofertasPorProducto.has(producto.id)
-        })))
-        return
       }
 
       const { data: preciosCliente, error: errorPrecios } = await supabase.rpc('frutall_mis_precios')

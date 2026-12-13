@@ -40,6 +40,7 @@ export default function LoginPage() {
 
   const [mensaje, setMensaje] = useState('')
   const [errorAcceso, setErrorAcceso] = useState('')
+  const [registroEnviado, setRegistroEnviado] = useState<'confirmar-correo' | 'pendiente' | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const ocupadoRef = useRef(false)
 
@@ -94,9 +95,9 @@ export default function LoginPage() {
       } else if (resultado === 'documentos_no_aceptados') {
         setErrorAcceso('Marca las casillas de prueba para continuar.')
       } else if (resultado === 'confirmacion_pendiente') {
-        setMensaje('Revisa tu correo para confirmar la cuenta. Después, un administrador comprobará los datos de empresa y autorizará el acceso al catálogo.')
+        setRegistroEnviado('confirmar-correo')
       } else if (resultado === 'pendiente') {
-        setMensaje('Solicitud recibida. Un administrador comprobará los datos de empresa y autorizará el acceso; hasta entonces no se muestra el catálogo.')
+        setRegistroEnviado('pendiente')
       } else {
         window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
       }
@@ -149,6 +150,27 @@ export default function LoginPage() {
       'Te hemos enviado un email'
     )
 
+  }
+
+  if (registroEnviado) {
+    return (
+      <main className="min-h-screen bg-white flex items-center justify-center p-4">
+        <section className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl">
+          <p className="text-sm font-black uppercase tracking-wide text-green-700">FRUTALL Direct</p>
+          <h1 className="mt-3 text-3xl font-black text-slate-950">
+            {registroEnviado === 'confirmar-correo' ? 'Solicitud enviada' : 'Solicitud recibida'}
+          </h1>
+          <p role="status" className="mt-5 text-lg leading-relaxed text-slate-700">
+            {registroEnviado === 'confirmar-correo'
+              ? 'Hemos recibido tus datos. Revisa tu correo y confirma la cuenta. Después, un administrador comprobará los datos de empresa y autorizará el acceso al catálogo.'
+              : 'Hemos recibido tus datos. Un administrador comprobará la empresa y autorizará el acceso al catálogo. Hasta entonces no podrás ver los productos, precios ni ofertas.'}
+          </p>
+          <p className="mt-4 text-sm text-slate-500">No hace falta volver a enviar el formulario.</p>
+          <Link href="/documentos-prueba" className="mt-5 inline-block font-bold text-emerald-800 underline">Consultar documentos de demostración</Link>
+          <Link href="/login" className="mt-6 block w-full rounded-2xl bg-green-700 px-5 py-4 text-center font-black text-white">Volver al acceso</Link>
+        </section>
+      </main>
+    )
   }
 
   return (
