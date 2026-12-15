@@ -23,6 +23,12 @@ export default function PedidosPage() {
     responsable: string | null
     creado_en: string
   }
+  type IncidenciaPreparacion = {
+    id: string; pedido_id: string; producto_id: string; producto: string; tipo: string
+    cantidad_solicitada: number; cantidad_propuesta: number; producto_sustituto: string | null
+    motivo: string; subtotal_original: number; subtotal_propuesto: number
+    diferencia_estimada: number; estado: string; creado_en: string; resolucion: string | null
+  }
 
   const [pedidos, setPedidos] =
     useState<any[]>([])
@@ -33,13 +39,20 @@ export default function PedidosPage() {
   const [historialEstados, setHistorialEstados] = useState<Record<string, CambioEstado[]>>({})
   const [cargandoHistorial, setCargandoHistorial] = useState<string | null>(null)
   const [errorHistorial, setErrorHistorial] = useState<Record<string, string>>({})
+  const [incidencias, setIncidencias] = useState<IncidenciaPreparacion[]>([])
+  const [respondiendoIncidencia, setRespondiendoIncidencia] = useState<string | null>(null)
   const addItem = useCartStore(state => state.addItem)
 
   useEffect(() => {
 
     cargarPedidos()
 
+    cargarIncidencias()
+
     escucharCambios()
+
+    const intervalo = window.setInterval(() => void cargarIncidencias(), 20000)
+    return () => window.clearInterval(intervalo)
 
   }, [])
 
@@ -107,6 +120,32 @@ export default function PedidosPage() {
 
     }
 
+    if (perfil?.rol !== 'cliente') setIncidencias([])
+
+  }
+
+  async function cargarIncidencias() {
+    const { data, error } = await supabase.rpc('frutall_mis_incidencias_preparacion')
+    if (!error && Array.isArray(data)) setIncidencias(data as IncidenciaPreparacion[])
+  }
+
+  async function responderIncidencia(incidenciaId: string, aceptar: boolean) {
+    if (respondiendoIncidencia) return
+    const confirmacion = aceptar
+      ? '¿Aceptas esta propuesta para que el almacén continúe la preparación? El importe final deberá confirmarse por separado.'
+      : '¿Rechazas esta propuesta? El almacén tendrá que contactar contigo o presentar otra opción.'
+    if (!window.confirm(confirmacion)) return
+    setRespondiendoIncidencia(incidenciaId)
+    const { error } = await supabase.rpc('frutall_responder_incidencia_preparacion', {
+      p_incidencia_id: incidenciaId,
+      p_aceptar: aceptar
+    })
+    setRespondiendoIncidencia(null)
+    if (error) {
+      alert(`No se pudo guardar tu respuesta: ${error.message}`)
+      return
+    }
+    await cargarIncidencias()
   }
 
   async function repetirPedido(pedido: any) {
@@ -551,6 +590,22 @@ export default function PedidosPage() {
                 </div>
 
                 {/* PDF */}
+
+                {esCliente && incidencias.filter(incidencia => incidencia.pedido_id === String(pedido.id)).map(incidencia => (
+                  <article key={incidencia.id} className={`mt-4 rounded-2xl border p-4 ${incidencia.estado === 'pendiente_cliente' ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'}`}>
+                    <p className="font-black">{incidencia.estado === 'pendiente_cliente' ? 'El almacén necesita tu respuesta' : `Incidencia ${incidencia.estado.replace('_', ' ')}`}</p>
+                    <p className="mt-1 text-sm font-bold">{incidencia.tipo === 'sin_stock' ? `Sin stock: ${incidencia.producto}` : incidencia.tipo === 'cantidad_distinta' ? `Cantidad real de ${incidencia.producto}` : `Sustitución de ${incidencia.producto}`}</p>
+                    <p className="mt-1 text-sm text-slate-700">{incidencia.motivo}</p>
+                    {incidencia.producto_sustituto && <p className="mt-1 text-sm">Artículo propuesto: <strong>{incidencia.producto_sustituto}</strong></p>}
+                    <p className="mt-1 text-sm">Solicitado: {incidencia.cantidad_solicitada} · Propuesto: {incidencia.cantidad_propuesta}</p>
+                    <p className="mt-1 text-sm font-bold">Total estimado de esta línea: {Number(incidencia.subtotal_original).toFixed(2)} € → {Number(incidencia.subtotal_propuesto).toFixed(2)} € ({Number(incidencia.diferencia_estimada) > 0 ? '+' : ''}{Number(incidencia.diferencia_estimada).toFixed(2)} €)</p>
+                    <p className="mt-2 text-xs text-slate-600">Tu respuesta autoriza la decisión de preparación, pero no cambia el total cobrado ni ejecuta cargos o devoluciones. El ajuste final debe confirmarse por separado.</p>
+                    {incidencia.estado === 'pendiente_cliente' ? <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button type="button" disabled={respondiendoIncidencia === incidencia.id} onClick={() => void responderIncidencia(incidencia.id, false)} className="rounded-xl border border-slate-300 px-3 py-2 font-bold text-slate-800 disabled:opacity-50">Rechazar propuesta</button>
+                      <button type="button" disabled={respondiendoIncidencia === incidencia.id} onClick={() => void responderIncidencia(incidencia.id, true)} className="rounded-xl bg-emerald-700 px-3 py-2 font-bold text-white disabled:opacity-50">{respondiendoIncidencia === incidencia.id ? 'Guardando…' : 'Aceptar propuesta'}</button>
+                    </div> : incidencia.resolucion && <p className="mt-2 text-sm text-slate-600">Resolución del almacén: {incidencia.resolucion}</p>}
+                  </article>
+                ))}
 
                 <button
 
