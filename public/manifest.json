@@ -1,12 +1,11 @@
 {
-  "name": "FrutALL Direct",
-  "short_name": "FrutALL",
-  "description": "Pedidos directos al almacén",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#f5f3eb",
-  "theme_color": "#15803d",
   "orientation": "portrait",
+  "theme_color": "#15803d",
+  "name": "Hortofrut360",
+  "description": "Plataforma hortofrutícola profesional",
+  "display": "standalone",
+  "short_name": "Hortofrut360",
+  "background_color": "#f5f3eb",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -17,6 +16,13 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
-  ]
+  ],
+  "start_url": "/"
 }
