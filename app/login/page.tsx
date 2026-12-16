@@ -133,7 +133,7 @@ export default function LoginPage() {
 
         {
           redirectTo:
-            'https://frutall-direct.vercel.app/reset-password'
+            window.location.origin + '/reset-password'
         }
 
       )
@@ -156,7 +156,7 @@ export default function LoginPage() {
     return (
       <main className="min-h-screen bg-white flex items-center justify-center p-4">
         <section className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl">
-          <p className="text-sm font-black uppercase tracking-wide text-green-700">FRUTALL Direct</p>
+          <p className="text-sm font-black uppercase tracking-wide text-green-700">Hortofrut360</p>
           <h1 className="mt-3 text-3xl font-black text-slate-950">
             {registroEnviado === 'confirmar-correo' ? 'Solicitud enviada' : 'Solicitud recibida'}
           </h1>
@@ -197,14 +197,10 @@ export default function LoginPage() {
         "
       >
 
-        <h1
-          className="
-            text-4xl
-            font-black
-            text-green-700
-          "
-        >
-          FrutALL
+        <h1>
+          {/* El logotipo mantiene su proporción en pantallas estrechas. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-hortofrut360.png" alt="Hortofrut360" className="block h-auto w-full max-w-[260px] object-contain" />
         </h1>
 
         <p

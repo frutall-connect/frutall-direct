@@ -386,7 +386,7 @@ export default function AdminCRMPage() {
 
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FRUTALL · Conecta cada venta</p>
+              <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">Hortofrut360 · Conecta cada venta</p>
               <h1 className="mt-1 text-3xl font-black sm:text-4xl">Dashboard CRM</h1>
               <p className="mt-2 text-slate-600">Resumen de clientes, compras, hábitos y oportunidades de seguimiento.</p>
             </div>

@@ -261,15 +261,13 @@ export default function AlbaranPDF({
           <View style={styles.logoBlock}>
 
             <Image
-  src="https://frutall-direct.vercel.app/pdf/logo.png"
+  src="https://hortofrut360.vercel.app/logo-hortofrut360.png"
   style={styles.logo}
 />
 
             <Text style={styles.company}>
-              FrutALL Direct, S.L.{'\n'}
-              Distribución de Frutas y Verduras{'\n'}
-              Alicante{'\n'}
-              info@frutalldirect.es
+              Gestión mediante Hortofrut360{'\n'}
+              Vendedor: consultar datos del almacén
             </Text>
 
           </View>
@@ -527,7 +525,7 @@ export default function AlbaranPDF({
   <View style={styles.footerLeft}>
 
     <Text style={styles.footerBrand}>
-      FrutALL Direct
+      Hortofrut360
     </Text>
 
     <Text style={styles.footerText}>

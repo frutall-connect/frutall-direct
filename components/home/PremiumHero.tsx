@@ -29,8 +29,8 @@ export default function PremiumHero({
         {/* LOGO */}
 
         <Image
-          src="/logo-frutall-direct.png"
-          alt="FrutALL Direct"
+          src="/logo-hortofrut360.png"
+          alt="Hortofrut360"
           width={165}
           height={60}
           priority

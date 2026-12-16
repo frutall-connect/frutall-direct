@@ -31,8 +31,8 @@ export default function AppleHeader() {
       {/* LOGO */}
 
       <Image
-        src="/logo-frutall-direct.png"
-        alt="FrutALL Direct"
+        src="/logo-hortofrut360.png"
+        alt="Hortofrut360"
         width={150}
         height={50}
         priority

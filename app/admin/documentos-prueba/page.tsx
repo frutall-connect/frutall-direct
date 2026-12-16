@@ -9,13 +9,13 @@ import { supabase } from '@/lib/supabaseClient'
 const documentos = [
   { id: '00_Guia_revision.docx', nombre: 'Guía de revisión y datos pendientes', detalle: 'Modelo de trabajo, decisiones asumidas y datos por completar.' },
   { id: '01_Aviso_legal.docx', nombre: 'Aviso legal', detalle: 'Identificación del titular de la plataforma y condiciones del servicio.' },
-  { id: '02_Condiciones_plataforma.docx', nombre: 'Condiciones de uso de la plataforma', detalle: 'Borrador de condiciones B2B para el uso de FRUTALL Direct.' },
+  { id: '02_Condiciones_plataforma.docx', nombre: 'Condiciones de uso de la plataforma', detalle: 'Borrador de condiciones B2B para el uso de Hortofrut360.' },
   { id: '03_Condiciones_venta_Frutas_de_la_O.docx', nombre: 'Condiciones de venta y suministro · Frutas de la O', detalle: 'Borrador del flujo de venta, preparación, entrega y cobro por el almacén.' },
-  { id: '04_Acuerdo_colaboracion.docx', nombre: 'Acuerdo de colaboración FRUTALL–almacén', detalle: 'Borrador de funciones, atribución de clientes y comisiones.' },
+  { id: '04_Acuerdo_colaboracion.docx', nombre: 'Acuerdo de colaboración Hortofrut360–almacén', detalle: 'Borrador de funciones, atribución de clientes y comisiones.' },
   { id: '05_Aviso_privacidad.docx', nombre: 'Aviso de privacidad', detalle: 'Borrador sobre datos tratados por la plataforma y el almacén.' },
   { id: '06_Mandato_SEPA_Core.docx', nombre: 'Mandato SEPA Core de muestra', detalle: 'Plantilla de prueba; no usar para ordenar adeudos.' },
   { id: '07_Correo_aprobacion.docx', nombre: 'Correo de aprobación y aceptación', detalle: 'Propuesta de comunicación tras revisar y autorizar una cuenta.' },
-  { id: '08_Modelo_albaran.docx', nombre: 'Modelo de albarán', detalle: 'Borrador identificando al almacén como vendedor y a FRUTALL como plataforma.' }
+  { id: '08_Modelo_albaran.docx', nombre: 'Modelo de albarán', detalle: 'Borrador identificando al almacén como vendedor y a Hortofrut360 como plataforma.' }
 ]
 
 export default function DocumentosPruebaPage() {
@@ -59,7 +59,7 @@ export default function DocumentosPruebaPage() {
       <div className="mx-auto max-w-4xl">
         <Link href="/admin" className="text-sm font-bold text-emerald-800 hover:underline">← Administración</Link>
         <header className="mt-5 border-b border-slate-200 pb-5">
-          <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FRUTALL · Administración</p>
+          <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">Hortofrut360 · Administración</p>
           <h1 className="mt-2 text-3xl font-black text-slate-950">Documentos de prueba</h1>
           <p className="mt-2 text-slate-600">Borradores para revisar la experiencia interna con Justo antes de completar los datos reales y validarlos.</p>
         </header>

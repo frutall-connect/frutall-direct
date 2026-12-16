@@ -226,8 +226,8 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
       {mostrarCabecera && (
         <header className="sticky top-0 z-[100] border-b border-black/10 bg-[#f5f3eb]/95 shadow-sm backdrop-blur">
           <div className="relative mx-auto flex h-16 max-w-screen-lg items-center justify-between px-4">
-            <Link href="/" aria-label="FrutALL, inicio" className="shrink-0">
-              <Image src="/logo-frutall-direct.png" alt="FrutALL Direct" width={150} height={50} priority className="h-10 w-auto object-contain" />
+            <Link href="/" aria-label="Hortofrut360, inicio" className="min-w-0 shrink">
+              <Image src="/logo-hortofrut360.png" alt="Hortofrut360" width={640} height={130} priority className="block h-auto max-h-8 w-[min(43vw,180px)] object-contain sm:max-h-10 sm:w-[200px]" />
             </Link>
 
             <div className="flex items-center gap-2 sm:gap-4">
@@ -235,7 +235,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
                 href="https://wa.me/34619627250"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Contactar con FRUTALL por WhatsApp"
+                aria-label="Contactar con Hortofrut360 por WhatsApp"
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white"
               >
                 <FaWhatsapp size={23} className="text-[#25D366]" />

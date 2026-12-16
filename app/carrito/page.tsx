@@ -273,7 +273,7 @@ export default function CarritoPage() {
       })
       if (!response.ok) {
         console.error('No se pudo notificar el pedido', response.status)
-        alert('Pedido registrado, pero no se pudo enviar la notificación. Contacta con FRUTALL.')
+        alert('Pedido registrado, pero no se pudo enviar la notificación. Contacta con Hortofrut360.')
       } else {
         alert('Pedido realizado')
       }
@@ -568,10 +568,10 @@ export default function CarritoPage() {
                 </div>
               )}
               {modalidades && !modalidades.autorizado && (
-                <p role="alert" className="text-red-700 mt-4">Tu cuenta no está autorizada para realizar pedidos. Contacta con FRUTALL.</p>
+                <p role="alert" className="text-red-700 mt-4">Tu cuenta no está autorizada para realizar pedidos. Contacta con Hortofrut360.</p>
               )}
               {modalidades?.autorizado && !modalidades.tarjeta && !modalidades.contra_entrega && !modalidades.aplazado && (
-                <p role="alert" className="text-red-700 mt-4">No tienes modalidades de pago autorizadas. Contacta con FRUTALL.</p>
+                <p role="alert" className="text-red-700 mt-4">No tienes modalidades de pago autorizadas. Contacta con Hortofrut360.</p>
               )}
               {modalidades?.autorizado && (modalidades.tarjeta || modalidades.contra_entrega || modalidades.aplazado) && (
                 <>

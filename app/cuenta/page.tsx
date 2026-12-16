@@ -585,7 +585,7 @@ export default function CuentaPage() {
                           ? 'Tarjeta anticipada'
                           : 'Ninguna'}
                   </p>
-                  <p className="mt-2 text-xs text-gray-500">Para cambiar estos permisos, contacta con FRUTALL.</p>
+                  <p className="mt-2 text-xs text-gray-500">Para cambiar estos permisos, contacta con Hortofrut360.</p>
                 </>
               )}
             </section>

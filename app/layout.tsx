@@ -4,7 +4,7 @@ import AppChrome from '@/components/layout/AppChrome'
 
 export const metadata = {
 
-  title: 'FrutALL Direct',
+  title: 'Hortofrut360',
 
   description: 'Pedidos directos al almacén',
 
@@ -18,13 +18,13 @@ export const metadata = {
 
     statusBarStyle: 'default',
 
-    title: 'FrutALL',
+    title: 'Hortofrut360',
 
   },
 
   icons: {
 
-    apple: '/icon-192.png',
+    apple: '/apple-touch-icon.png',
 
   },
 

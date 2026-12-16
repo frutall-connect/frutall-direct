@@ -37,7 +37,7 @@ export default function ConfirmarCuenta() {
   return (
     <main className="min-h-screen bg-white flex items-center justify-center p-4">
       <div className="bg-white rounded-3xl shadow-xl p-8 w-full max-w-md">
-        <h1 className="text-4xl font-black text-green-700">FrutALL</h1>
+        <h1><img src="/logo-hortofrut360.png" alt="Hortofrut360" className="block h-auto w-full max-w-[260px] object-contain" /></h1>
         {estado === 'cargando' && <p className="text-gray-500 mt-6">Confirmando tu cuenta...</p>}
         {estado === 'listo' && (
           <div className="mt-6">

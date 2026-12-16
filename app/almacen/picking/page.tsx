@@ -260,7 +260,7 @@ export default function PickingPage() {
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FRUTALL · Operaciones</p>
+            <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">Hortofrut360 · Operaciones</p>
             <h1 className="mt-1 text-3xl font-black sm:text-4xl">Picking por zonas</h1>
             <p className="mt-2 text-slate-600">Recorre primero cada zona y sigue las ubicaciones en orden natural.</p>
           </div>

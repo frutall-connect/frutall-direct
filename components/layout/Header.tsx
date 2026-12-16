@@ -10,7 +10,7 @@ export default function Header({ title }: Props) {
 
         <div>
           <h1 className="text-2xl font-bold">
-            FrutALL
+            Hortofrut360
           </h1>
 
           {title && (

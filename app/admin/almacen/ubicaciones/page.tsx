@@ -105,7 +105,7 @@ export default function UbicacionesAlmacenPage() {
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FRUTALL · Administración</p>
+            <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">Hortofrut360 · Administración</p>
             <h1 className="mt-1 text-3xl font-black sm:text-4xl">Zonas y cámaras</h1>
             <p className="mt-2 max-w-2xl text-slate-600">Organiza las ubicaciones que aparecen al asignar productos y en la ruta de picking del almacén.</p>
           </div>

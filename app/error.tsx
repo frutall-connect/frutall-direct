@@ -43,7 +43,7 @@ export default function ErrorPage({ error, reset }: ErrorProps) {
   return (
     <main className="flex min-h-[65vh] items-center justify-center bg-white p-6">
       <section role="alert" className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-lg">
-        <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">FrutALL Direct</p>
+        <p className="text-sm font-bold uppercase tracking-wide text-emerald-800">Hortofrut360</p>
         <h1 className="mt-3 text-2xl font-black text-slate-900">No se pudo cargar esta pantalla</h1>
         <p className="mt-3 text-slate-600">
           {estadoReintento === 'intentando'

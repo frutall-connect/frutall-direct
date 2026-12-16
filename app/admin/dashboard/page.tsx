@@ -264,7 +264,7 @@ export default function AdminDashboardPage() {
                 mt-1
               "
             >
-              Analytics FrutALL
+              Analytics Hortofrut360
             </p>
 
           </div>
