@@ -53,6 +53,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
   const [rol, setRol] = useState('')
   const [accesoCargado, setAccesoCargado] = useState(false)
   const [accesoPermitido, setAccesoPermitido] = useState(false)
+  const [incidenciasPendientes, setIncidenciasPendientes] = useState(0)
 
   useEffect(() => {
     setMenuAbierto(false)
@@ -132,6 +133,25 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
       subscription.unsubscribe()
     }
   }, [pathname, router])
+
+  useEffect(() => {
+    let vigente = true
+    if (rol !== 'cliente') {
+      setIncidenciasPendientes(0)
+      return () => { vigente = false }
+    }
+    async function cargarIncidenciasPendientes() {
+      const { data, error } = await supabase.rpc('frutall_mis_incidencias_preparacion')
+      if (!vigente || error || !Array.isArray(data)) return
+      setIncidenciasPendientes(data.filter((incidencia: { estado?: unknown }) => incidencia?.estado === 'pendiente_cliente').length)
+    }
+    void cargarIncidenciasPendientes()
+    const intervalo = window.setInterval(() => void cargarIncidenciasPendientes(), 20000)
+    return () => {
+      vigente = false
+      window.clearInterval(intervalo)
+    }
+  }, [rol])
 
   useEffect(() => {
     if (!menuAbierto) return
@@ -254,6 +274,14 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </header>
+      )}
+      {rol === 'cliente' && incidenciasPendientes > 0 && (
+        <div role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950">
+          <div className="mx-auto flex max-w-screen-lg flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">Tienes {incidenciasPendientes} incidencia(s) de preparación pendiente(s) de respuesta.</span>
+            <Link href="/pedidos" className="font-black underline">Revisar en Mis pedidos</Link>
+          </div>
+        </div>
       )}
       {children}
     </>
