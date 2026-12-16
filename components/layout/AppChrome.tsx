@@ -19,6 +19,7 @@ const linksCompra: MenuLink[] = [
 ]
 
 const linksAdmin: MenuLink[] = [
+  { href: '/connect', label: 'Connect · Productores y ofertas', icon: '🌱' },
   { href: '/admin', label: 'Panel de administración', icon: '🏠' },
   { href: '/admin/dashboard', label: 'Indicadores', icon: '📊' },
   { href: '/admin/crm', label: 'CRM de clientes', icon: '📈' },
@@ -31,11 +32,13 @@ const linksAdmin: MenuLink[] = [
   { href: '/admin/pedidos', label: 'Gestión de pedidos', icon: '🧾' },
   { href: '/admin/tarifas', label: 'Tarifas de proveedor', icon: '💶' },
   { href: '/admin/almacen/ubicaciones', label: 'Zonas y cámaras', icon: '🧊' },
+  { href: '/connect', label: 'Connect · Ofertas de origen', icon: '🌱' },
   { href: '/almacen', label: 'Almacén', icon: '📦' },
   { href: '/almacen/picking', label: 'Preparación de pedidos', icon: '✅' }
 ]
 
 const linksAlmacen: MenuLink[] = [
+  { href: '/connect', label: 'Connect · Ofertas de origen', icon: '🌱' },
   { href: '/almacen', label: 'Pedidos para preparar', icon: '📦' },
   { href: '/almacen/picking', label: 'Picking', icon: '✅' }
 ]
@@ -106,6 +109,10 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
           && 'autorizado' in permisos && permisos.autorizado === true)
       }
 
+      if (normalizado === 'productor' && pathname === '/connect') {
+        const { data: productor, error } = await supabase.rpc('h360_mi_productor')
+        autorizado = !error && Boolean(productor && typeof productor === 'object' && 'estado' in productor && productor.estado === 'aprobado')
+      }
       if (!vigente) return
       if (!autorizado) {
         await supabase.auth.signOut()
@@ -261,8 +268,9 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
                 <nav id="menu-principal-frutall" aria-label="Menú principal" className="absolute right-3 top-full z-50 mt-2 max-h-[80vh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border border-gray-200 bg-white py-2 shadow-2xl">
                   <Link href="/" onClick={() => setMenuAbierto(false)} aria-current={pathname === '/' ? 'page' : undefined} className="block border-b border-gray-100 px-4 py-3 font-bold text-gray-900 hover:bg-gray-50">🏠 Inicio</Link>
                   {grupo('comprar', 'Compra', '🛍️', autenticado ? linksCompra : linksCompra.filter(enlace => enlace.href === '/productos' || enlace.href === '/ofertas' || enlace.href === '/carrito'))}
-                  {autenticado && grupo('cuenta', 'Mi cuenta', '👤', [{ href: '/cuenta', label: 'Datos de mi cuenta', icon: '⚙️' }])}
+                  {autenticado && grupo('cuenta', 'Mi cuenta', '👤', [{ href: '/cuenta', label: 'Datos de mi cuenta', icon: '⚙️' }, ...(rol === 'cliente' ? [{ href: '/connect', label: 'Acceso de productor', icon: '🌱' }] : [])])}
                   {esAdmin && grupo('admin', 'Administración', '🛠️', linksAdmin)}
+                  {rol === 'productor' && <Link href="/connect" onClick={() => setMenuAbierto(false)} className="block px-4 py-3 font-bold text-green-800">🌱 Connect · Mi producción</Link>}
                   {esAlmacen && grupo('almacen', 'Almacén', '📦', linksAlmacen)}
                   {autenticado ? (
                     <button type="button" onClick={() => void cerrarSesion()} className="w-full px-4 py-3 text-left font-bold text-red-700 hover:bg-red-50">🚪 Cerrar sesión</button>

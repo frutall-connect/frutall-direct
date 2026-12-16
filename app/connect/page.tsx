@@ -1,0 +1,114 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { supabase } from '@/lib/supabaseClient'
+
+type Productor = { usuario_id: string; nombre: string; estado: string }
+type Oferta = { id: string; producto: string; variedad: string; municipio: string; cantidad_kg: number; precio_kg: number; estado: string; productor_id: string }
+export default function Connect() {
+  const [rol, setRol] = useState('')
+  const [productor, setProductor] = useState<Productor | null>(null)
+  const [productores, setProductores] = useState<Productor[]>([])
+  const [ofertas, setOfertas] = useState<Oferta[]>([])
+  const [nombre, setNombre] = useState('')
+  const [producto, setProducto] = useState('')
+  const [variedad, setVariedad] = useState('')
+  const [municipio, setMunicipio] = useState('')
+  const [kg, setKg] = useState('')
+  const [precio, setPrecio] = useState('')
+  const [editId, setEditId] = useState<string | null>(null)
+  const [mensaje, setMensaje] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+
+  async function cargar() {
+    const { data: r, error: er } = await supabase.rpc('h360_rol')
+    if (er || typeof r !== 'string' || !r) throw new Error('No se pudo verificar el acceso a Connect.')
+    setRol(r)
+    const { data: p, error: ep } = await supabase.rpc('h360_mi_productor')
+    if (ep) throw new Error(ep.message)
+    setProductor(p as Productor | null)
+    if (['admin','superadmin'].includes(r)) {
+      const { data, error } = await supabase.rpc('h360_productores_admin')
+      if (error) throw new Error(error.message)
+      setProductores((data || []) as Productor[])
+    }
+    const admin = ['admin','superadmin','almacen'].includes(r)
+    if (admin || (p && (p as Productor).estado === 'aprobado')) {
+      const { data, error } = await supabase.rpc('h360_listar_ofertas', { p_propias: !admin })
+      if (error) throw new Error(error.message)
+      setOfertas((data || []) as Oferta[])
+    }
+    setLoaded(true)
+  }
+  useEffect(() => {
+    void cargar().catch(e => { setMensaje(String(e.message)); setLoaded(true) })
+  }, [])
+  async function ejecutar(nombreFuncion: string, args: Record<string, unknown>, limpiar = false) {
+    if (busy) return
+    setBusy(true); setMensaje('')
+    try {
+      const { error } = await supabase.rpc(nombreFuncion, args)
+      if (error) throw new Error(error.message)
+      if (limpiar) { setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio(''); setEditId(null) }
+      await cargar()
+      setMensaje('Cambios guardados.')
+    } catch (e) { setMensaje(e instanceof Error ? e.message : 'No se pudo completar la operación.') }
+    finally { setBusy(false) }
+  }
+  function editar(o: Oferta) {
+    setEditId(o.id); setProducto(o.producto); setVariedad(o.variedad); setMunicipio(o.municipio)
+    setKg(String(o.cantidad_kg)); setPrecio(String(o.precio_kg))
+  }
+  const input = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2'
+  const boton = 'rounded-xl bg-green-700 px-4 py-2 font-bold text-white disabled:opacity-50'
+  return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
+    <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
+    <p>Producciones en origen para profesionales.</p>
+    {mensaje && <p role="status" className="rounded-xl bg-amber-50 p-3">{mensaje}</p>}
+    {!loaded && <p>Cargando…</p>}
+    {loaded && ['cliente','productor'].includes(rol) && !productor && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => { e.preventDefault(); void ejecutar('h360_productor_solicitar', { p_nombre: nombre }) }}>
+      <h2 className="text-xl font-bold">Solicitar acceso como productor</h2>
+      <label>Nombre de empresa<input className={input} value={nombre} onChange={e => setNombre(e.target.value)} required minLength={2} maxLength={200} /></label>
+      <button className={boton} disabled={busy}>Enviar solicitud</button>
+    </form>}
+    {productor && <p>Productor {productor.nombre} · {productor.estado}</p>}
+    {['admin','superadmin'].includes(rol) && <section className="space-y-3">
+      <h2 className="text-xl font-bold">Validación de productores</h2>
+      {productores.map(p => <article key={p.usuario_id} className="rounded-xl border p-3">
+        <p>{p.nombre} · {p.estado}</p>
+        <div className="mt-2 flex gap-2">
+          <button className={boton} disabled={busy} onClick={() => void ejecutar('h360_revisar_productor', { p_id: p.usuario_id, p_estado: 'aprobado' })}>Aprobar</button>
+          <button className="rounded-xl border px-3 py-2" disabled={busy} onClick={() => void ejecutar('h360_revisar_productor', { p_id: p.usuario_id, p_estado: 'suspendido' })}>Suspender</button>
+        </div>
+      </article>)}
+    </section>}
+    {productor?.estado === 'aprobado' && !['admin','superadmin','almacen'].includes(rol) && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => {
+      e.preventDefault()
+      void ejecutar('h360_guardar_oferta', { p_producto: producto, p_variedad: variedad, p_municipio: municipio, p_kg: Number(kg), p_precio: Number(precio), p_publicar: true, p_id: editId }, true)
+    }}>
+      <h2 className="text-xl font-bold">{editId ? 'Editar oferta' : 'Publicar producción'}</h2>
+      <label>Producto<input className={input} value={producto} onChange={e => setProducto(e.target.value)} required /></label>
+      <label>Variedad<input className={input} value={variedad} onChange={e => setVariedad(e.target.value)} /></label>
+      <label>Municipio de origen<input className={input} value={municipio} onChange={e => setMunicipio(e.target.value)} required /></label>
+      <label>Cantidad (kg)<input className={input} type="number" step="0.001" min="0.001" value={kg} onChange={e => setKg(e.target.value)} required /></label>
+      <label>Precio (€/kg)<input className={input} type="number" step="0.0001" min="0.0001" value={precio} onChange={e => setPrecio(e.target.value)} required /></label>
+      <button className={boton} disabled={busy}>Publicar oferta</button>
+      {editId && <button type="button" className="ml-3 underline" onClick={() => { setEditId(null); setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio('') }}>Cancelar</button>}
+    </form>}
+    <section className="space-y-3"><h2 className="text-xl font-bold">Ofertas de origen</h2>
+      {ofertas.length === 0 && <p>No hay ofertas disponibles para esta cuenta.</p>}
+      {ofertas.map(o => <article key={o.id} className="rounded-2xl border p-4">
+        <h3 className="font-bold">{o.producto} {o.variedad}</h3>
+        <p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p>
+        <p>{o.estado}</p>
+        {productor?.estado === 'aprobado' && o.productor_id === productor.usuario_id && <div className="mt-2 flex gap-4">
+          <button className="underline" onClick={() => editar(o)}>Editar</button>
+          <button disabled={busy} className="text-red-700 underline" onClick={() => void ejecutar('h360_retirar_oferta', { p_id: o.id })}>Retirar</button>
+        </div>}
+      </article>)}
+    </section>
+    <Link href="/" className="text-green-800 underline">Volver a Inicio</Link>
+  </main>
+}
