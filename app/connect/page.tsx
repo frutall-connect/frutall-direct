@@ -30,12 +30,12 @@ export default function Connect() {
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [fotos, setFotos] = useState<Record<string,string>>({})
-  const [zonaComprador, setZonaComprador] = useState('')
+  const [poblacionComprador, setPoblacionComprador] = useState('')
   const [radio, setRadio] = useState(100)
   const [zonaOrigen, setZonaOrigen] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [municipioFiltro, setMunicipioFiltro] = useState('')
-  const origenComprador = zonaDe(zonaComprador)
+  const origenComprador = zonaDe(poblacionComprador)
   const distanciaOferta = (o: Oferta) => {
     const origen = zonaDe(o.municipio)
     return origenComprador && origen ? distancia(origenComprador, origen) : null
@@ -50,6 +50,8 @@ export default function Connect() {
     const { data: r, error: er } = await supabase.rpc('h360_rol')
     if (er || typeof r !== 'string' || !r) throw new Error('No se pudo verificar el acceso a Connect.')
     setRol(r)
+    const { data: poblacion } = await supabase.rpc('h360_mi_ubicacion')
+    if (typeof poblacion === 'string') setPoblacionComprador(poblacion)
     const { data: p, error: ep } = await supabase.rpc('h360_mi_productor')
     if (ep) throw new Error(ep.message)
     setProductor(p as Productor | null)
@@ -117,7 +119,7 @@ export default function Connect() {
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
     <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
     <p>Producciones en origen para profesionales.</p>
-    <p className="text-xs text-green-800">Connect · versión fotos y zonas 2</p>
+    <p className="text-xs text-green-800">Connect · roles y proximidad 3</p>
     {loaded && rol && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <div className="rounded-2xl bg-green-50 p-4"><p className="text-sm text-green-900">Ofertas visibles</p><p className="text-2xl font-black text-green-800">{ofertas.length}</p></div>
       {['admin','superadmin'].includes(rol) && <div className="rounded-2xl bg-orange-50 p-4"><p className="text-sm">Solicitudes pendientes</p><p className="text-2xl font-black">{productores.filter(p => p.estado === 'pendiente').length}</p></div>}
@@ -126,19 +128,19 @@ export default function Connect() {
     {['admin','superadmin'].includes(rol) && <GestionReferencias />}
     {mensaje && <p role="status" className="rounded-xl bg-amber-50 p-3">{mensaje}</p>}
     {!loaded && <p>Cargando…</p>}
-    {loaded && ['cliente','productor'].includes(rol) && !productor && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => { e.preventDefault(); void ejecutar('h360_productor_solicitar', { p_nombre: nombre }) }}>
-      <h2 className="text-xl font-bold">Solicitar acceso como productor</h2>
-      <label>Nombre de empresa<input className={input} value={nombre} onChange={e => setNombre(e.target.value)} required minLength={2} maxLength={200} /></label>
-      <button className={boton} disabled={busy}>Enviar solicitud</button>
-    </form>}
-    {loaded && ['cliente','almacen'].includes(rol) && !almacenConnect && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => {
-      e.preventDefault(); void ejecutar('h360_almacen_solicitar', { p_nombre: nombre })
-    }}>
-      <h2 className="text-xl font-bold">Solicitar acceso como almacén comprador</h2>
-      <label>Empresa<input className={input} value={nombre} onChange={e => setNombre(e.target.value)} required minLength={2} maxLength={200} /></label>
-      <button className={boton} disabled={busy}>Enviar solicitud</button>
-    </form>}
-    {almacenConnect && <p>Almacén Connect · {almacenConnect.nombre} · {almacenConnect.estado}</p>}
+    {productor && <p>Productor · {productor.nombre} · {productor.estado}</p>}
+    {almacenConnect && <p>Almacén comprador · {almacenConnect.nombre} · {almacenConnect.estado}</p>}
+    {['admin','superadmin'].includes(rol) && <details className="rounded-xl border p-3">
+      <summary className="font-bold">Asignar población a un almacén comprador</summary>
+      {almacenes.map(a=><form key={a.usuario_id} className="mt-3 space-y-2" onSubmit={e=>{
+        e.preventDefault()
+        const form=new FormData(e.currentTarget)
+        void ejecutar('h360_asignar_poblacion',{p_id:a.usuario_id,p_poblacion:String(form.get('poblacion') || '')})
+      }}>
+        <label>{a.nombre}<input className={input} name="poblacion" placeholder="Población" required /></label>
+        <button className={boton} disabled={busy}>Guardar población</button>
+      </form>)}
+    </details>}
     {['admin','superadmin'].includes(rol) && <section className="space-y-3">
       <h2 className="text-xl font-bold">Validación de almacenes compradores</h2>
       {almacenes.length === 0 && <p>No hay solicitudes de almacenes.</p>}
@@ -162,7 +164,7 @@ export default function Connect() {
         </div>
       </article>)}
     </section>}
-    {productor?.estado === 'aprobado' && !['admin','superadmin','almacen'].includes(rol) && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => {
+    {productor?.estado === 'aprobado' && !almacenConnect && !['admin','superadmin','almacen'].includes(rol) && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => {
       e.preventDefault()
       if (!municipio.trim() || (zonaOrigen && zonaDe(municipio)?.nombre !== zonaOrigen)) {
         setMensaje('Revisa el municipio y la zona seleccionada.'); return
@@ -196,16 +198,15 @@ export default function Connect() {
     <section className="space-y-3"><h2 className="text-xl font-bold">Ofertas de origen</h2>
       {ofertas.length === 0 && <p>No hay ofertas disponibles para esta cuenta.</p>}
       <div className="space-y-2 rounded-xl border p-3">
-        <label className="block">Zona del comprador
-          <select className={input} value={zonaComprador} onChange={e=>setZonaComprador(e.target.value)}>
-            <option value="">Todas las zonas</option>{zonas.map(z=><option key={z.nombre}>{z.nombre}</option>)}
-          </select>
-        </label>
-        {zonaComprador && <label className="block">Radio aproximado
-          <select className={input} value={radio} onChange={e=>setRadio(Number(e.target.value))}>
-            {[25,50,100,200,500].map(k=><option key={k} value={k}>{k} km</option>)}
-          </select>
-        </label>}
+        {almacenConnect?.estado === 'aprobado' && <div>
+          <p>Proximidad desde {poblacionComprador || 'tu población'}</p>
+          {!origenComprador && <p>La población todavía no tiene una zona reconocida. Revisa los datos de tu empresa.</p>}
+          {origenComprador && <label className="block">Radio de búsqueda
+            <select className={input} value={radio} onChange={e=>setRadio(Number(e.target.value))}>
+              {[25,50,100,200,500].map(k=><option key={k} value={k}>{k} km</option>)}
+            </select>
+          </label>}
+        </div>}
         <p className="text-sm">Las ofertas sin zona reconocida quedan al final. Distancias orientativas entre centros de zona, en línea recta.</p>
         <BusquedaVoz onTexto={setBusqueda} />
       </div>
