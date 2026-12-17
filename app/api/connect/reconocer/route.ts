@@ -22,7 +22,7 @@ export async function POST(req: Request) {
  try {
   const res=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{
    Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'
-  },body:JSON.stringify({model:process.env.H360_MODELO_IA || 'gpt-4.1-mini',store:false,
+  },body:JSON.stringify({model:process.env.H360_MODELO_IA || 'gpt-5.4-mini',store:false,
    input:[{role:'user',content:[{type:'input_text',text:'Identifica el producto hortofrutícola de la foto. Elige únicamente un nombre de esta lista o cadena vacía si no estás seguro: '+JSON.stringify(nombres)+'. No deduzcas la variedad por apariencia.'},
    {type:'input_image',image_url:imagen}]}],text:{format:{type:'json_schema',name:'producto',strict:true,
    schema:{type:'object',properties:{producto:{type:'string'}},required:['producto'],additionalProperties:false}}}})})

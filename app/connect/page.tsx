@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
 import FotoProduccion from '@/components/connect/FotoProduccion'
+import ReferenciaMercado, { GestionReferencias } from '@/components/connect/ReferenciaMercado'
 
 type Productor = { usuario_id: string; nombre: string; estado: string }
 type Oferta = { foto_path?: string | null; id: string; producto: string; variedad: string; municipio: string; cantidad_kg: number; precio_kg: number; estado: string; productor_id: string }
@@ -107,6 +108,7 @@ export default function Connect() {
       {['admin','superadmin'].includes(rol) && <div className="rounded-2xl bg-orange-50 p-4"><p className="text-sm">Solicitudes pendientes</p><p className="text-2xl font-black">{productores.filter(p => p.estado === 'pendiente').length}</p></div>}
       {productor && <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm">Estado de productor</p><p className="font-bold">{productor.estado}</p></div>}
     </div>}
+    {['admin','superadmin'].includes(rol) && <GestionReferencias />}
     {mensaje && <p role="status" className="rounded-xl bg-amber-50 p-3">{mensaje}</p>}
     {!loaded && <p>Cargando…</p>}
     {loaded && ['cliente','productor'].includes(rol) && !productor && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => { e.preventDefault(); void ejecutar('h360_productor_solicitar', { p_nombre: nombre }) }}>
@@ -155,6 +157,7 @@ export default function Connect() {
         <option value="">Selecciona o escribe la variedad</option>{[...new Set(sugeridas)].map(v=><option key={v}>{v}</option>)}
       </select></label>}
       <label>Producto<input className={input} value={producto} onChange={e => setProducto(e.target.value)} required /></label>
+      <ReferenciaMercado producto={producto} />
       <label>Variedad<input className={input} value={variedad} onChange={e => setVariedad(e.target.value)} /></label>
       <label>Municipio de origen<input className={input} value={municipio} onChange={e => setMunicipio(e.target.value)} required /></label>
       <label>Cantidad (kg)<input className={input} type="number" step="0.001" min="0.001" value={kg} onChange={e => setKg(e.target.value)} required /></label>
