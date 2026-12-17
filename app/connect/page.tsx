@@ -44,7 +44,7 @@ export default function Connect() {
     && (!municipioFiltro || o.municipio === municipioFiltro)
     && (!origenComprador || distanciaOferta(o) === null || distanciaOferta(o)! <= radio))
     .sort((a,b) => origenComprador ? (distanciaOferta(a) ?? 99999) - (distanciaOferta(b) ?? 99999) : 0)
-  const municipios = [...new Set(ofertas.map(o => o.municipio))].sort((a,b) => a.localeCompare(b, 'es'))
+  const municipios = [...new Set([...zonas.flatMap(z => z.municipios), ...ofertas.map(o => o.municipio)])].sort((a,b) => a.localeCompare(b, 'es'))
 
   async function cargar() {
     const { data: r, error: er } = await supabase.rpc('h360_rol')
@@ -117,6 +117,7 @@ export default function Connect() {
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
     <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
     <p>Producciones en origen para profesionales.</p>
+    <p className="text-xs text-green-800">Connect · versión fotos y zonas 2</p>
     {loaded && rol && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <div className="rounded-2xl bg-green-50 p-4"><p className="text-sm text-green-900">Ofertas visibles</p><p className="text-2xl font-black text-green-800">{ofertas.length}</p></div>
       {['admin','superadmin'].includes(rol) && <div className="rounded-2xl bg-orange-50 p-4"><p className="text-sm">Solicitudes pendientes</p><p className="text-2xl font-black">{productores.filter(p => p.estado === 'pendiente').length}</p></div>}
@@ -181,7 +182,12 @@ export default function Connect() {
           <option value="">Sin zona / municipio no listado</option>{zonas.map(z=><option key={z.nombre}>{z.nombre}</option>)}
         </select>
       </label>
-      <label>Municipio de origen<input className={input} value={municipio} onChange={e => setMunicipio(e.target.value)} required /></label>
+      <label className="block">Municipio de origen
+        <input className={input} list="municipios-connect" value={municipio} onChange={e => {
+          setMunicipio(e.target.value); setZonaOrigen(zonaDe(e.target.value)?.nombre || '')
+        }} required />
+        <datalist id="municipios-connect">{municipios.map(m=><option key={m} value={m} />)}</datalist>
+      </label>
       <label>Cantidad (kg)<input className={input} type="number" step="0.001" min="0.001" value={kg} onChange={e => setKg(e.target.value)} required /></label>
       <label>Precio (€/kg)<input className={input} type="number" step="0.0001" min="0.0001" value={precio} onChange={e => setPrecio(e.target.value)} required /></label>
       <button className={boton} disabled={busy}>{editId ? 'Guardar cambios' : 'Publicar oferta'}</button>
