@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
+import BusquedaVoz from '@/components/connect/BusquedaVoz'
+import { zonas, zonaDe, distancia } from '@/lib/connectGeografia'
 import FotoProduccion from '@/components/connect/FotoProduccion'
 import ReferenciaMercado, { GestionReferencias } from '@/components/connect/ReferenciaMercado'
 
@@ -28,9 +30,20 @@ export default function Connect() {
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [fotos, setFotos] = useState<Record<string,string>>({})
+  const [zonaComprador, setZonaComprador] = useState('')
+  const [radio, setRadio] = useState(100)
+  const [zonaOrigen, setZonaOrigen] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [municipioFiltro, setMunicipioFiltro] = useState('')
-  const visibles = ofertas.filter(o => [o.producto, o.variedad, o.municipio].join(' ').toLocaleLowerCase('es').includes(busqueda.toLocaleLowerCase('es')) && (!municipioFiltro || o.municipio === municipioFiltro))
+  const origenComprador = zonaDe(zonaComprador)
+  const distanciaOferta = (o: Oferta) => {
+    const origen = zonaDe(o.municipio)
+    return origenComprador && origen ? distancia(origenComprador, origen) : null
+  }
+  const visibles = ofertas.filter(o => [o.producto, o.variedad, o.municipio].join(' ').toLocaleLowerCase('es').includes(busqueda.toLocaleLowerCase('es'))
+    && (!municipioFiltro || o.municipio === municipioFiltro)
+    && (!origenComprador || distanciaOferta(o) === null || distanciaOferta(o)! <= radio))
+    .sort((a,b) => origenComprador ? (distanciaOferta(a) ?? 99999) - (distanciaOferta(b) ?? 99999) : 0)
   const municipios = [...new Set(ofertas.map(o => o.municipio))].sort((a,b) => a.localeCompare(b, 'es'))
 
   async function cargar() {
@@ -88,14 +101,15 @@ export default function Connect() {
         if (vinculo.error) throw new Error('Oferta guardada; no se pudo vincular la foto. Edítala para reintentar.')
         setFoto(null)
       }
-      if (limpiar) { setFoto(null); setSugeridas([]); setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio(''); setEditId(null) }
+      if (limpiar) { setZonaOrigen(''); setFoto(null); setSugeridas([]); setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio(''); setEditId(null) }
       await cargar()
       setMensaje('Cambios guardados.')
     } catch (e) { setMensaje(e instanceof Error ? e.message : 'No se pudo completar la operación.') }
     finally { setBusy(false) }
   }
   function editar(o: Oferta) {
-    setEditId(o.id); setProducto(o.producto); setVariedad(o.variedad); setMunicipio(o.municipio)
+    setFoto(null); setSugeridas([]); setEditId(o.id); setProducto(o.producto); setVariedad(o.variedad); setMunicipio(o.municipio); setZonaOrigen(zonaDe(o.municipio)?.nombre || '')
+    window.scrollTo({top:0,behavior:'smooth'})
     setKg(String(o.cantidad_kg)); setPrecio(String(o.precio_kg))
   }
   const input = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2'
@@ -149,24 +163,46 @@ export default function Connect() {
     </section>}
     {productor?.estado === 'aprobado' && !['admin','superadmin','almacen'].includes(rol) && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => {
       e.preventDefault()
+      if (!municipio.trim() || (zonaOrigen && zonaDe(municipio)?.nombre !== zonaOrigen)) {
+        setMensaje('Revisa el municipio y la zona seleccionada.'); return
+      }
       void ejecutar('h360_guardar_oferta', { p_producto: producto, p_variedad: variedad, p_municipio: municipio, p_kg: Number(kg), p_precio: Number(precio), p_publicar: true, p_id: editId }, true)
     }}>
       <h2 className="text-xl font-bold">{editId ? 'Editar oferta' : 'Publicar producción'}</h2>
-      <FotoProduccion onFoto={setFoto} onSugerencia={(p,v)=>{setProducto(p);setVariedad('');setSugeridas(v)}} />
+      <FotoProduccion key={editId || 'nueva'} onFoto={setFoto} onSugerencia={(p,v)=>{setProducto(p);setVariedad('');setSugeridas(v)}} />
       {sugeridas.length > 0 && <label>Variedades del catálogo<select className={input} value={variedad} onChange={e=>setVariedad(e.target.value)}>
         <option value="">Selecciona o escribe la variedad</option>{[...new Set(sugeridas)].map(v=><option key={v}>{v}</option>)}
       </select></label>}
       <label>Producto<input className={input} value={producto} onChange={e => setProducto(e.target.value)} required /></label>
       <ReferenciaMercado producto={producto} />
       <label>Variedad<input className={input} value={variedad} onChange={e => setVariedad(e.target.value)} /></label>
+      <label className="block">Zona de origen
+        <select className={input} value={zonaOrigen} onChange={e => setZonaOrigen(e.target.value)}>
+          <option value="">Sin zona / municipio no listado</option>{zonas.map(z=><option key={z.nombre}>{z.nombre}</option>)}
+        </select>
+      </label>
       <label>Municipio de origen<input className={input} value={municipio} onChange={e => setMunicipio(e.target.value)} required /></label>
       <label>Cantidad (kg)<input className={input} type="number" step="0.001" min="0.001" value={kg} onChange={e => setKg(e.target.value)} required /></label>
       <label>Precio (€/kg)<input className={input} type="number" step="0.0001" min="0.0001" value={precio} onChange={e => setPrecio(e.target.value)} required /></label>
-      <button className={boton} disabled={busy}>Publicar oferta</button>
-      {editId && <button type="button" className="ml-3 underline" onClick={() => { setEditId(null); setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio('') }}>Cancelar</button>}
+      <button className={boton} disabled={busy}>{editId ? 'Guardar cambios' : 'Publicar oferta'}</button>
+      {editId && <button type="button" className="ml-3 underline" onClick={() => { setEditId(null); setFoto(null); setZonaOrigen(''); setSugeridas([]); setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio('') }}>Cancelar</button>}
     </form>}
     <section className="space-y-3"><h2 className="text-xl font-bold">Ofertas de origen</h2>
       {ofertas.length === 0 && <p>No hay ofertas disponibles para esta cuenta.</p>}
+      <div className="space-y-2 rounded-xl border p-3">
+        <label className="block">Zona del comprador
+          <select className={input} value={zonaComprador} onChange={e=>setZonaComprador(e.target.value)}>
+            <option value="">Todas las zonas</option>{zonas.map(z=><option key={z.nombre}>{z.nombre}</option>)}
+          </select>
+        </label>
+        {zonaComprador && <label className="block">Radio aproximado
+          <select className={input} value={radio} onChange={e=>setRadio(Number(e.target.value))}>
+            {[25,50,100,200,500].map(k=><option key={k} value={k}>{k} km</option>)}
+          </select>
+        </label>}
+        <p className="text-sm">Las ofertas sin zona reconocida quedan al final. Distancias orientativas entre centros de zona, en línea recta.</p>
+        <BusquedaVoz onTexto={setBusqueda} />
+      </div>
       {ofertas.length > 0 && <div className="grid gap-2 sm:grid-cols-2">
         <input aria-label="Buscar producto o variedad" className={input} placeholder="Buscar producto o variedad" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
         <select aria-label="Filtrar por municipio" className={input} value={municipioFiltro} onChange={e => setMunicipioFiltro(e.target.value)}>
@@ -177,10 +213,11 @@ export default function Connect() {
       {visibles.map(o => <article key={o.id} className="rounded-2xl border p-4">
         {fotos[o.id] && <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="mb-3 h-40 w-full rounded-xl object-cover" />}
         <h3 className="font-bold">{o.producto} {o.variedad}</h3>
+        {distanciaOferta(o) !== null && <p>≈ {distanciaOferta(o)} km entre centros de zona</p>}
         <p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p>
         <p>{o.estado}</p>
         {productor?.estado === 'aprobado' && o.productor_id === productor.usuario_id && <div className="mt-2 flex gap-4">
-          <button className="underline" onClick={() => editar(o)}>Editar</button>
+          <button type="button" className="underline" onClick={() => editar(o)}>Editar</button>
           <button disabled={busy} className="text-red-700 underline" onClick={() => void ejecutar('h360_retirar_oferta', { p_id: o.id })}>Retirar</button>
         </div>}
       </article>)}
