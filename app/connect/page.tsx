@@ -34,7 +34,7 @@ export default function Connect() {
   const [zonaOrigen, setZonaOrigen] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const esAdmin = ['admin','superadmin'].includes(rol)
-  const dual = !!productor && !!almacenConnect
+  const dual = !!productor && !!almacenConnect && !((productor.estado === 'suspendido' && almacenConnect.estado === 'aprobado') || (almacenConnect.estado === 'suspendido' && productor.estado === 'aprobado'))
   const esProductor = !esAdmin && !dual && productor?.estado === 'aprobado'
   const esComprador = !esAdmin && !dual && almacenConnect?.estado === 'aprobado'
   const origenComprador = zonaDe(poblacionComprador)
@@ -72,8 +72,8 @@ export default function Connect() {
       setAlmacenes((compradores || []) as Productor[])
     }
     const admin = ['admin','superadmin'].includes(r)
-    const comprador = !p && a && (a as Productor).estado === 'aprobado'
-    if (admin || comprador || (p && !a && (p as Productor).estado === 'aprobado')) {
+    const comprador = (!p || (p as Productor).estado === 'suspendido') && a && (a as Productor).estado === 'aprobado'
+    if (admin || comprador || (p && (!a || (a as Productor).estado === 'suspendido') && (p as Productor).estado === 'aprobado')) {
       const { data, error } = await supabase.rpc('h360_listar_ofertas', { p_propias: !admin && !comprador })
       if (error) throw new Error(error.message)
       const lista = (data || []) as Oferta[]
