@@ -32,13 +32,11 @@ const linksAdmin: MenuLink[] = [
   { href: '/admin/pedidos', label: 'Gestión de pedidos', icon: '🧾' },
   { href: '/admin/tarifas', label: 'Tarifas de proveedor', icon: '💶' },
   { href: '/admin/almacen/ubicaciones', label: 'Zonas y cámaras', icon: '🧊' },
-  { href: '/connect', label: 'Connect · Ofertas de origen', icon: '🌱' },
   { href: '/almacen', label: 'Almacén', icon: '📦' },
   { href: '/almacen/picking', label: 'Preparación de pedidos', icon: '✅' }
 ]
 
 const linksAlmacen: MenuLink[] = [
-  { href: '/connect', label: 'Connect · Ofertas de origen', icon: '🌱' },
   { href: '/almacen', label: 'Pedidos para preparar', icon: '📦' },
   { href: '/almacen/picking', label: 'Picking', icon: '✅' }
 ]
@@ -54,6 +52,8 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
   const [grupoAbierto, setGrupoAbierto] = useState<MenuGroupId | null>(null)
   const [autenticado, setAutenticado] = useState(false)
   const [rol, setRol] = useState('')
+  const [directPermitido, setDirectPermitido] = useState(false)
+  const [connectPermitido, setConnectPermitido] = useState(false)
   const [accesoCargado, setAccesoCargado] = useState(false)
   const [accesoPermitido, setAccesoPermitido] = useState(false)
   const [incidenciasPendientes, setIncidenciasPendientes] = useState(0)
@@ -102,17 +102,23 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
       }
 
       const normalizado = rolActual.trim().toLowerCase()
-      let autorizado = ['admin', 'superadmin', 'almacen'].includes(normalizado)
+      let directo = ['admin', 'superadmin', 'almacen'].includes(normalizado)
+      let productorAprobado = false
       if (normalizado === 'cliente') {
         const { data: permisos, error: errorPermisos } = await supabase.rpc('frutall_mis_modalidades')
-        autorizado = !errorPermisos && Boolean(permisos && typeof permisos === 'object'
+        directo = !errorPermisos && Boolean(permisos && typeof permisos === 'object'
           && 'autorizado' in permisos && permisos.autorizado === true)
       }
-
-      if (normalizado === 'productor' && pathname === '/connect') {
+      if (['cliente', 'productor'].includes(normalizado)) {
         const { data: productor, error } = await supabase.rpc('h360_mi_productor')
-        autorizado = !error && Boolean(productor && typeof productor === 'object' && 'estado' in productor && productor.estado === 'aprobado')
+        productorAprobado = !error && Boolean(productor && typeof productor === 'object'
+          && 'estado' in productor && productor.estado === 'aprobado')
       }
+      const connect = ['admin', 'superadmin', 'almacen'].includes(normalizado) || productorAprobado
+      const rutaConnect = pathname === '/connect' || pathname.startsWith('/connect/')
+      const selector = pathname === '/espacios'
+      const autorizado = selector ? (directo || connect) : rutaConnect ? (connect || directo) : directo
+      if (vigente) { setDirectPermitido(directo); setConnectPermitido(connect || (directo && normalizado === 'cliente')) }
       if (!vigente) return
       if (!autorizado) {
         await supabase.auth.signOut()
@@ -120,7 +126,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
           setAutenticado(false)
           setRol('')
           setAccesoCargado(true)
-          router.replace('/login?estado=pendiente')
+          router.replace(directo || connect ? '/espacios' : '/login?estado=pendiente')
         }
         return
       }
@@ -233,7 +239,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
       {mostrarCabecera && (
         <header className="sticky top-0 z-[100] border-b border-black/10 bg-[#f5f3eb]/95 shadow-sm backdrop-blur">
           <div className="relative mx-auto flex h-16 max-w-screen-lg items-center justify-between px-4">
-            <Link href="/" aria-label="Hortofrut360, inicio" className="min-w-0 shrink">
+            <Link href="/espacios" aria-label="Hortofrut360, mis espacios" className="min-w-0 shrink">
               <Image src="/logo-hortofrut360.png" alt="Hortofrut360" width={640} height={130} priority className="block h-auto max-h-8 w-[min(43vw,180px)] object-contain sm:max-h-10 sm:w-[200px]" />
             </Link>
 
@@ -266,11 +272,12 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
               <>
                 <button type="button" aria-label="Cerrar menú" onClick={() => setMenuAbierto(false)} className="fixed inset-16 z-40 cursor-default" />
                 <nav id="menu-principal-frutall" aria-label="Menú principal" className="absolute right-3 top-full z-50 mt-2 max-h-[80vh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border border-gray-200 bg-white py-2 shadow-2xl">
-                  <Link href="/" onClick={() => setMenuAbierto(false)} aria-current={pathname === '/' ? 'page' : undefined} className="block border-b border-gray-100 px-4 py-3 font-bold text-gray-900 hover:bg-gray-50">🏠 Inicio</Link>
-                  {grupo('comprar', 'Compra', '🛍️', autenticado ? linksCompra : linksCompra.filter(enlace => enlace.href === '/productos' || enlace.href === '/ofertas' || enlace.href === '/carrito'))}
-                  {autenticado && grupo('cuenta', 'Mi cuenta', '👤', [{ href: '/cuenta', label: 'Datos de mi cuenta', icon: '⚙️' }, ...(rol === 'cliente' ? [{ href: '/connect', label: 'Acceso de productor', icon: '🌱' }] : [])])}
+                  <Link href="/espacios" onClick={() => setMenuAbierto(false)} className="block border-b px-4 py-3 font-bold text-green-800">🌐 Mis espacios</Link>
+                  {directPermitido && <Link href="/" onClick={() => setMenuAbierto(false)} aria-current={pathname === '/' ? 'page' : undefined} className="block border-b border-gray-100 px-4 py-3 font-bold text-gray-900 hover:bg-gray-50">🏠 Inicio</Link>}
+                  {directPermitido && grupo('comprar', 'Compra', '🛍️', autenticado ? linksCompra : linksCompra.filter(enlace => enlace.href === '/productos' || enlace.href === '/ofertas' || enlace.href === '/carrito'))}
+                  {autenticado && directPermitido && grupo('cuenta', 'Mi cuenta', '👤', [{ href: '/cuenta', label: 'Datos de mi cuenta', icon: '⚙️' }])}
                   {esAdmin && grupo('admin', 'Administración', '🛠️', linksAdmin)}
-                  {rol === 'productor' && <Link href="/connect" onClick={() => setMenuAbierto(false)} className="block px-4 py-3 font-bold text-green-800">🌱 Connect · Mi producción</Link>}
+                  {connectPermitido && <Link href="/connect" onClick={() => setMenuAbierto(false)} className="block px-4 py-3 font-bold text-green-800">🌱 Connect · Mi producción</Link>}
                   {esAlmacen && grupo('almacen', 'Almacén', '📦', linksAlmacen)}
                   {autenticado ? (
                     <button type="button" onClick={() => void cerrarSesion()} className="w-full px-4 py-3 text-left font-bold text-red-700 hover:bg-red-50">🚪 Cerrar sesión</button>

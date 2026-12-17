@@ -21,6 +21,10 @@ export default function Connect() {
   const [mensaje, setMensaje] = useState('')
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [busqueda, setBusqueda] = useState('')
+  const [municipioFiltro, setMunicipioFiltro] = useState('')
+  const visibles = ofertas.filter(o => [o.producto, o.variedad, o.municipio].join(' ').toLocaleLowerCase('es').includes(busqueda.toLocaleLowerCase('es')) && (!municipioFiltro || o.municipio === municipioFiltro))
+  const municipios = [...new Set(ofertas.map(o => o.municipio))].sort((a,b) => a.localeCompare(b, 'es'))
 
   async function cargar() {
     const { data: r, error: er } = await supabase.rpc('h360_rol')
@@ -66,6 +70,11 @@ export default function Connect() {
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
     <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
     <p>Producciones en origen para profesionales.</p>
+    {loaded && rol && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="rounded-2xl bg-green-50 p-4"><p className="text-sm text-green-900">Ofertas visibles</p><p className="text-2xl font-black text-green-800">{ofertas.length}</p></div>
+      {['admin','superadmin'].includes(rol) && <div className="rounded-2xl bg-orange-50 p-4"><p className="text-sm">Solicitudes pendientes</p><p className="text-2xl font-black">{productores.filter(p => p.estado === 'pendiente').length}</p></div>}
+      {productor && <div className="rounded-2xl bg-slate-50 p-4"><p className="text-sm">Estado de productor</p><p className="font-bold">{productor.estado}</p></div>}
+    </div>}
     {mensaje && <p role="status" className="rounded-xl bg-amber-50 p-3">{mensaje}</p>}
     {!loaded && <p>Cargando…</p>}
     {loaded && ['cliente','productor'].includes(rol) && !productor && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => { e.preventDefault(); void ejecutar('h360_productor_solicitar', { p_nombre: nombre }) }}>
@@ -76,6 +85,7 @@ export default function Connect() {
     {productor && <p>Productor {productor.nombre} · {productor.estado}</p>}
     {['admin','superadmin'].includes(rol) && <section className="space-y-3">
       <h2 className="text-xl font-bold">Validación de productores</h2>
+      {productores.length === 0 && <p>No hay solicitudes de productores.</p>}
       {productores.map(p => <article key={p.usuario_id} className="rounded-xl border p-3">
         <p>{p.nombre} · {p.estado}</p>
         <div className="mt-2 flex gap-2">
@@ -99,7 +109,14 @@ export default function Connect() {
     </form>}
     <section className="space-y-3"><h2 className="text-xl font-bold">Ofertas de origen</h2>
       {ofertas.length === 0 && <p>No hay ofertas disponibles para esta cuenta.</p>}
-      {ofertas.map(o => <article key={o.id} className="rounded-2xl border p-4">
+      {ofertas.length > 0 && <div className="grid gap-2 sm:grid-cols-2">
+        <input aria-label="Buscar producto o variedad" className={input} placeholder="Buscar producto o variedad" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+        <select aria-label="Filtrar por municipio" className={input} value={municipioFiltro} onChange={e => setMunicipioFiltro(e.target.value)}>
+          <option value="">Todos los municipios</option>{municipios.map(m => <option key={m}>{m}</option>)}
+        </select>
+      </div>}
+      {ofertas.length > 0 && visibles.length === 0 && <p>No hay resultados para estos filtros.</p>}
+      {visibles.map(o => <article key={o.id} className="rounded-2xl border p-4">
         <h3 className="font-bold">{o.producto} {o.variedad}</h3>
         <p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p>
         <p>{o.estado}</p>
