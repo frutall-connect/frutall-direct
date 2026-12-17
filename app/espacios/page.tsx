@@ -15,7 +15,7 @@ export default function Espacios() {
       if (!activo) return
       if (error || !rol) { setEstado('No se pudo comprobar el acceso.'); return }
       const interno = ['admin','superadmin','almacen'].includes(rol)
-      let d = interno, c = interno
+      let d = interno, c = ['admin','superadmin'].includes(rol)
       if (rol === 'cliente') {
         const { data, error: e } = await supabase.rpc('frutall_mis_modalidades')
         d = !e && Boolean(data && typeof data === 'object' && 'autorizado' in data && data.autorizado === true)
@@ -24,6 +24,8 @@ export default function Espacios() {
         const { data, error: e } = await supabase.rpc('h360_mi_productor')
         c = !e && Boolean(data && typeof data === 'object' && 'estado' in data && data.estado === 'aprobado')
       }
+      const { data: almacen, error: errorAlmacen } = await supabase.rpc('h360_mi_almacen')
+      if (!errorAlmacen && almacen && typeof almacen === 'object' && 'estado' in almacen && almacen.estado === 'aprobado') c = true
       if (!activo) return
       setDirect(d); setConnect(c); setAdmin(['admin','superadmin'].includes(rol))
       setEstado(d || c ? '' : 'Tu acceso está pendiente de autorización.')

@@ -3,12 +3,15 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
+import FotoProduccion from '@/components/connect/FotoProduccion'
 
 type Productor = { usuario_id: string; nombre: string; estado: string }
-type Oferta = { id: string; producto: string; variedad: string; municipio: string; cantidad_kg: number; precio_kg: number; estado: string; productor_id: string }
+type Oferta = { foto_path?: string | null; id: string; producto: string; variedad: string; municipio: string; cantidad_kg: number; precio_kg: number; estado: string; productor_id: string }
 export default function Connect() {
   const [rol, setRol] = useState('')
   const [productor, setProductor] = useState<Productor | null>(null)
+  const [almacenConnect, setAlmacenConnect] = useState<Productor | null>(null)
+  const [almacenes, setAlmacenes] = useState<Productor[]>([])
   const [productores, setProductores] = useState<Productor[]>([])
   const [ofertas, setOfertas] = useState<Oferta[]>([])
   const [nombre, setNombre] = useState('')
@@ -17,10 +20,13 @@ export default function Connect() {
   const [municipio, setMunicipio] = useState('')
   const [kg, setKg] = useState('')
   const [precio, setPrecio] = useState('')
+  const [foto, setFoto] = useState<File | null>(null)
+  const [sugeridas, setSugeridas] = useState<string[]>([])
   const [editId, setEditId] = useState<string | null>(null)
   const [mensaje, setMensaje] = useState('')
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [fotos, setFotos] = useState<Record<string,string>>({})
   const [busqueda, setBusqueda] = useState('')
   const [municipioFiltro, setMunicipioFiltro] = useState('')
   const visibles = ofertas.filter(o => [o.producto, o.variedad, o.municipio].join(' ').toLocaleLowerCase('es').includes(busqueda.toLocaleLowerCase('es')) && (!municipioFiltro || o.municipio === municipioFiltro))
@@ -33,16 +39,30 @@ export default function Connect() {
     const { data: p, error: ep } = await supabase.rpc('h360_mi_productor')
     if (ep) throw new Error(ep.message)
     setProductor(p as Productor | null)
+    const { data: a, error: ea } = await supabase.rpc('h360_mi_almacen')
+    if (ea) throw new Error(ea.message)
+    setAlmacenConnect(a as Productor | null)
     if (['admin','superadmin'].includes(r)) {
       const { data, error } = await supabase.rpc('h360_productores_admin')
       if (error) throw new Error(error.message)
       setProductores((data || []) as Productor[])
+      const { data: compradores, error: errorCompradores } = await supabase.rpc('h360_almacenes_admin')
+      if (errorCompradores) throw new Error(errorCompradores.message)
+      setAlmacenes((compradores || []) as Productor[])
     }
-    const admin = ['admin','superadmin','almacen'].includes(r)
-    if (admin || (p && (p as Productor).estado === 'aprobado')) {
-      const { data, error } = await supabase.rpc('h360_listar_ofertas', { p_propias: !admin })
+    const admin = ['admin','superadmin'].includes(r)
+    const comprador = a && (a as Productor).estado === 'aprobado'
+    if (admin || comprador || (p && (p as Productor).estado === 'aprobado')) {
+      const { data, error } = await supabase.rpc('h360_listar_ofertas', { p_propias: !admin && !comprador })
       if (error) throw new Error(error.message)
-      setOfertas((data || []) as Oferta[])
+      const lista = (data || []) as Oferta[]
+      setOfertas(lista)
+      const enlaces: Record<string,string> = {}
+      await Promise.all(lista.filter(o => o.foto_path).map(async o => {
+        const { data: fotoFirmada } = await supabase.storage.from('h360-producciones').createSignedUrl(o.foto_path!, 600)
+        if (fotoFirmada?.signedUrl) enlaces[o.id] = fotoFirmada.signedUrl
+      }))
+      setFotos(enlaces)
     }
     setLoaded(true)
   }
@@ -53,9 +73,21 @@ export default function Connect() {
     if (busy) return
     setBusy(true); setMensaje('')
     try {
-      const { error } = await supabase.rpc(nombreFuncion, args)
+      const { data: resultado, error } = await supabase.rpc(nombreFuncion, args)
       if (error) throw new Error(error.message)
-      if (limpiar) { setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio(''); setEditId(null) }
+      if (nombreFuncion === 'h360_guardar_oferta' && foto && typeof resultado === 'string') {
+        setEditId(resultado)
+        const { data: sesion } = await supabase.auth.getUser()
+        if (!sesion.user) throw new Error('Oferta guardada, pero falta la sesión para subir la foto.')
+        const extension = foto.type === 'image/png' ? 'png' : foto.type === 'image/webp' ? 'webp' : 'jpg'
+        const path = sesion.user.id+'/'+crypto.randomUUID()+'.'+extension
+        const subida = await supabase.storage.from('h360-producciones').upload(path,foto,{contentType:foto.type})
+        if (subida.error) throw new Error('Oferta guardada; no se pudo subir la foto. Edítala para reintentar.')
+        const vinculo = await supabase.rpc('h360_vincular_foto',{p_id:resultado,p_path:path})
+        if (vinculo.error) throw new Error('Oferta guardada; no se pudo vincular la foto. Edítala para reintentar.')
+        setFoto(null)
+      }
+      if (limpiar) { setFoto(null); setSugeridas([]); setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio(''); setEditId(null) }
       await cargar()
       setMensaje('Cambios guardados.')
     } catch (e) { setMensaje(e instanceof Error ? e.message : 'No se pudo completar la operación.') }
@@ -82,6 +114,25 @@ export default function Connect() {
       <label>Nombre de empresa<input className={input} value={nombre} onChange={e => setNombre(e.target.value)} required minLength={2} maxLength={200} /></label>
       <button className={boton} disabled={busy}>Enviar solicitud</button>
     </form>}
+    {loaded && ['cliente','almacen'].includes(rol) && !almacenConnect && <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => {
+      e.preventDefault(); void ejecutar('h360_almacen_solicitar', { p_nombre: nombre })
+    }}>
+      <h2 className="text-xl font-bold">Solicitar acceso como almacén comprador</h2>
+      <label>Empresa<input className={input} value={nombre} onChange={e => setNombre(e.target.value)} required minLength={2} maxLength={200} /></label>
+      <button className={boton} disabled={busy}>Enviar solicitud</button>
+    </form>}
+    {almacenConnect && <p>Almacén Connect · {almacenConnect.nombre} · {almacenConnect.estado}</p>}
+    {['admin','superadmin'].includes(rol) && <section className="space-y-3">
+      <h2 className="text-xl font-bold">Validación de almacenes compradores</h2>
+      {almacenes.length === 0 && <p>No hay solicitudes de almacenes.</p>}
+      {almacenes.map(a => <article key={a.usuario_id} className="rounded-xl border p-3">
+        <p>{a.nombre} · {a.estado}</p>
+        <div className="mt-2 flex gap-2">
+          <button className={boton} disabled={busy} onClick={() => void ejecutar('h360_revisar_almacen', { p_id: a.usuario_id, p_estado: 'aprobado' })}>Aprobar</button>
+          <button className="rounded-xl border px-3 py-2" disabled={busy} onClick={() => void ejecutar('h360_revisar_almacen', { p_id: a.usuario_id, p_estado: 'suspendido' })}>Suspender</button>
+        </div>
+      </article>)}
+    </section>}
     {productor && <p>Productor {productor.nombre} · {productor.estado}</p>}
     {['admin','superadmin'].includes(rol) && <section className="space-y-3">
       <h2 className="text-xl font-bold">Validación de productores</h2>
@@ -99,6 +150,10 @@ export default function Connect() {
       void ejecutar('h360_guardar_oferta', { p_producto: producto, p_variedad: variedad, p_municipio: municipio, p_kg: Number(kg), p_precio: Number(precio), p_publicar: true, p_id: editId }, true)
     }}>
       <h2 className="text-xl font-bold">{editId ? 'Editar oferta' : 'Publicar producción'}</h2>
+      <FotoProduccion onFoto={setFoto} onSugerencia={(p,v)=>{setProducto(p);setVariedad('');setSugeridas(v)}} />
+      {sugeridas.length > 0 && <label>Variedades del catálogo<select className={input} value={variedad} onChange={e=>setVariedad(e.target.value)}>
+        <option value="">Selecciona o escribe la variedad</option>{[...new Set(sugeridas)].map(v=><option key={v}>{v}</option>)}
+      </select></label>}
       <label>Producto<input className={input} value={producto} onChange={e => setProducto(e.target.value)} required /></label>
       <label>Variedad<input className={input} value={variedad} onChange={e => setVariedad(e.target.value)} /></label>
       <label>Municipio de origen<input className={input} value={municipio} onChange={e => setMunicipio(e.target.value)} required /></label>
@@ -117,6 +172,7 @@ export default function Connect() {
       </div>}
       {ofertas.length > 0 && visibles.length === 0 && <p>No hay resultados para estos filtros.</p>}
       {visibles.map(o => <article key={o.id} className="rounded-2xl border p-4">
+        {fotos[o.id] && <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="mb-3 h-40 w-full rounded-xl object-cover" />}
         <h3 className="font-bold">{o.producto} {o.variedad}</h3>
         <p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p>
         <p>{o.estado}</p>
@@ -126,6 +182,6 @@ export default function Connect() {
         </div>}
       </article>)}
     </section>
-    <Link href="/" className="text-green-800 underline">Volver a Inicio</Link>
+    <Link href="/espacios" className="text-green-800 underline">Volver a mis espacios</Link>
   </main>
 }

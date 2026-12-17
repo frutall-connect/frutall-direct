@@ -56,19 +56,23 @@ async function prepararPerfil(): Promise<'listo' | 'incompleto' | 'pendiente'> {
 
 async function comprobarAutorizacion(rol: string, metadata: Record<string, unknown>): Promise<'listo' | 'pendiente'> {
   if (rol.trim().toLowerCase() !== 'cliente') return 'listo'
-  if (metadata.espacio_solicitado === 'connect') {
+  if (metadata.espacio_solicitado === 'connect' || metadata.espacio_solicitado === 'connect_almacen') {
+    const comprador = metadata.espacio_solicitado === 'connect_almacen'
     const datos = datosDelRegistro(metadata)
     if (datos) {
-      const { error } = await supabase.rpc('h360_productor_solicitar', { p_nombre: datos.empresa })
+      const { error } = await supabase.rpc(comprador ? 'h360_almacen_solicitar' : 'h360_productor_solicitar', { p_nombre: datos.empresa })
       if (error) throw error
     }
-    const { data: productor, error } = await supabase.rpc('h360_mi_productor')
+    const { data: productor, error } = await supabase.rpc(comprador ? 'h360_mi_almacen' : 'h360_mi_productor')
     if (error) throw error
     return productor && typeof productor === 'object' && 'estado' in productor && productor.estado === 'aprobado' ? 'listo' : 'pendiente'
   }
   const { data, error } = await supabase.rpc('frutall_mis_modalidades')
   if (error) throw error
   if (data && typeof data === 'object' && 'autorizado' in data && data.autorizado === true) return 'listo'
+  const { data: almacen, error: errorAlmacen } = await supabase.rpc('h360_mi_almacen')
+  if (errorAlmacen) throw errorAlmacen
+  if (almacen && typeof almacen === 'object' && 'estado' in almacen && almacen.estado === 'aprobado') return 'listo'
   const { data: productor, error: errorProductor } = await supabase.rpc('h360_mi_productor')
   if (errorProductor) throw errorProductor
   return productor && typeof productor === 'object' && 'estado' in productor && productor.estado === 'aprobado' ? 'listo' : 'pendiente'
@@ -85,7 +89,7 @@ export async function registrarCliente(
   datos: DatosComerciales,
   redirectTo: string,
   aceptacionPrueba: { condiciones: boolean; avisoPrivacidadLeido: boolean },
-  espacio: 'direct' | 'connect' = 'direct'
+  espacio: 'direct' | 'connect' | 'connect_almacen' = 'direct'
 ) {
   if (!aceptacionPrueba.condiciones || !aceptacionPrueba.avisoPrivacidadLeido) return 'documentos_no_aceptados'
   const comerciales = datosDelRegistro({ datos_comerciales: datos })

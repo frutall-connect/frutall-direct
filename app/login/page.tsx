@@ -8,7 +8,7 @@ import { iniciarSesion, registrarCliente } from './registro'
 
 export default function LoginPage() {
 
-  const [tipoEspacio, setTipoEspacio] = useState<'direct' | 'connect' | null>(null)
+  const [tipoEspacio, setTipoEspacio] = useState<'direct' | 'connect' | 'connect_almacen' | null>(null)
   const [modoRegistro, setModoRegistro] =
     useState(false)
 
@@ -236,10 +236,10 @@ export default function LoginPage() {
 
           {modoRegistro && <fieldset className="space-y-2">
             <legend className="mb-2 font-bold text-slate-800">¿Qué espacio deseas utilizar?</legend>
-            {(['direct','connect'] as const).map(tipo => <button key={tipo} type="button" onClick={() => setTipoEspacio(tipo)}
+            {(['direct','connect','connect_almacen'] as const).map(tipo => <button key={tipo} type="button" onClick={() => setTipoEspacio(tipo)}
               aria-pressed={tipoEspacio === tipo} className={`w-full rounded-xl border p-3 text-left ${tipoEspacio === tipo ? 'border-green-700 bg-green-50' : 'border-slate-200'}`}>
-              <strong>{tipo === 'direct' ? 'Direct' : 'Connect'}</strong>
-              <span className="block text-sm text-slate-600">{tipo === 'direct' ? 'Compras de minoristas y gestión de almacenes' : 'Producciones de agricultores para almacenes'}</span>
+              <strong>{tipo === 'direct' ? 'Direct · Minorista' : tipo === 'connect' ? 'Connect · Productor' : 'Connect · Almacén comprador'}</strong>
+              <span className="block text-sm text-slate-600">{tipo === 'direct' ? 'Compras de minoristas y gestión de almacenes' : tipo === 'connect' ? 'Publicar producciones en origen' : 'Consultar ofertas de productores'}</span>
             </button>)}
           </fieldset>}
           {modoRegistro && (

@@ -114,11 +114,14 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
         productorAprobado = !error && Boolean(productor && typeof productor === 'object'
           && 'estado' in productor && productor.estado === 'aprobado')
       }
-      const connect = ['admin', 'superadmin', 'almacen'].includes(normalizado) || productorAprobado
+      const { data: almacenConnect, error: errorAlmacen } = await supabase.rpc('h360_mi_almacen')
+      const compradorConnect = !errorAlmacen && Boolean(almacenConnect && typeof almacenConnect === 'object'
+        && 'estado' in almacenConnect && almacenConnect.estado === 'aprobado')
+      const connect = ['admin', 'superadmin'].includes(normalizado) || productorAprobado || compradorConnect
       const rutaConnect = pathname === '/connect' || pathname.startsWith('/connect/')
       const selector = pathname === '/espacios'
-      const autorizado = selector ? (directo || connect) : rutaConnect ? (connect || directo) : directo
-      if (vigente) { setDirectPermitido(directo); setConnectPermitido(connect || (directo && normalizado === 'cliente')) }
+      const autorizado = selector ? (directo || connect) : rutaConnect ? (connect || (directo && ['cliente','almacen'].includes(normalizado))) : directo
+      if (vigente) { setDirectPermitido(directo); setConnectPermitido(connect || (directo && ['cliente','almacen'].includes(normalizado))) }
       if (!vigente) return
       if (!autorizado) {
         await supabase.auth.signOut()
