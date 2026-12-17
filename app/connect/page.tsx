@@ -31,18 +31,20 @@ export default function Connect() {
   const [loaded, setLoaded] = useState(false)
   const [fotos, setFotos] = useState<Record<string,string>>({})
   const [poblacionComprador, setPoblacionComprador] = useState('')
-  const [radio, setRadio] = useState(100)
+  const [radio, setRadio] = useState(0)
   const [zonaOrigen, setZonaOrigen] = useState('')
   const [busqueda, setBusqueda] = useState('')
-  const [municipioFiltro, setMunicipioFiltro] = useState('')
   const origenComprador = zonaDe(poblacionComprador)
   const distanciaOferta = (o: Oferta) => {
     const origen = zonaDe(o.municipio)
     return origenComprador && origen ? distancia(origenComprador, origen) : null
   }
-  const visibles = ofertas.filter(o => [o.producto, o.variedad, o.municipio].join(' ').toLocaleLowerCase('es').includes(busqueda.toLocaleLowerCase('es'))
-    && (!municipioFiltro || o.municipio === municipioFiltro)
-    && (!origenComprador || distanciaOferta(o) === null || distanciaOferta(o)! <= radio))
+  const normalizarBusqueda = (texto:string) => texto.toLocaleLowerCase('es')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
+    .replace(/\b(naranjas|mandarinas|manzanas|peras|tomates|aguacates|limones|patatas|cebollas)\b/g, palabra => palabra.slice(0,-1))
+  const palabras = normalizarBusqueda(busqueda).split(/\s+/).filter(Boolean)
+  const visibles = ofertas.filter(o => palabras.every(p => normalizarBusqueda([o.producto, o.variedad].join(' ')).includes(p))
+    && (!radio || !origenComprador || distanciaOferta(o) === null || distanciaOferta(o)! <= radio))
     .sort((a,b) => origenComprador ? (distanciaOferta(a) ?? 99999) - (distanciaOferta(b) ?? 99999) : 0)
   const municipios = [...new Set([...zonas.flatMap(z => z.municipios), ...ofertas.map(o => o.municipio)])].sort((a,b) => a.localeCompare(b, 'es'))
 
@@ -119,7 +121,7 @@ export default function Connect() {
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
     <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
     <p>Producciones en origen para profesionales.</p>
-    <p className="text-xs text-green-800">Connect · roles y proximidad 3</p>
+    <p className="text-xs text-green-800">Connect · búsqueda de productos 4</p>
     {loaded && rol && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <div className="rounded-2xl bg-green-50 p-4"><p className="text-sm text-green-900">Ofertas visibles</p><p className="text-2xl font-black text-green-800">{ofertas.length}</p></div>
       {['admin','superadmin'].includes(rol) && <div className="rounded-2xl bg-orange-50 p-4"><p className="text-sm">Solicitudes pendientes</p><p className="text-2xl font-black">{productores.filter(p => p.estado === 'pendiente').length}</p></div>}
@@ -197,25 +199,25 @@ export default function Connect() {
     </form>}
     <section className="space-y-3"><h2 className="text-xl font-bold">Ofertas de origen</h2>
       {ofertas.length === 0 && <p>No hay ofertas disponibles para esta cuenta.</p>}
-      <div className="space-y-2 rounded-xl border p-3">
+      {almacenConnect?.estado === 'aprobado' && <div className="space-y-2 rounded-xl border p-3">
         {almacenConnect?.estado === 'aprobado' && <div>
           <p>Proximidad desde {poblacionComprador || 'tu población'}</p>
           {!origenComprador && <p>La población todavía no tiene una zona reconocida. Revisa los datos de tu empresa.</p>}
           {origenComprador && <label className="block">Radio de búsqueda
             <select className={input} value={radio} onChange={e=>setRadio(Number(e.target.value))}>
+              <option value={0}>Todas las distancias</option>
               {[25,50,100,200,500].map(k=><option key={k} value={k}>{k} km</option>)}
             </select>
           </label>}
         </div>}
         <p className="text-sm">Las ofertas sin zona reconocida quedan al final. Distancias orientativas entre centros de zona, en línea recta.</p>
-        <BusquedaVoz onTexto={setBusqueda} />
-      </div>
-      {ofertas.length > 0 && <div className="grid gap-2 sm:grid-cols-2">
-        <input aria-label="Buscar producto o variedad" className={input} placeholder="Buscar producto o variedad" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-        <select aria-label="Filtrar por municipio" className={input} value={municipioFiltro} onChange={e => setMunicipioFiltro(e.target.value)}>
-          <option value="">Todos los municipios</option>{municipios.map(m => <option key={m}>{m}</option>)}
-        </select>
       </div>}
+      {almacenConnect?.estado === 'aprobado' && <div className="flex flex-wrap items-center gap-2">
+        <input aria-label="Buscar producto o variedad" className={input + ' flex-1 min-w-0'} placeholder="Buscar producto o variedad" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+        <BusquedaVoz onTexto={setBusqueda} />
+        {busqueda && <button type="button" className="rounded-xl border px-3 py-2" onClick={()=>setBusqueda('')}>Limpiar</button>}
+      </div>}
+
       {ofertas.length > 0 && visibles.length === 0 && <p>No hay resultados para estos filtros.</p>}
       {visibles.map(o => <article key={o.id} className="rounded-2xl border p-4">
         {fotos[o.id] && <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="mb-3 h-40 w-full rounded-xl object-cover" />}
