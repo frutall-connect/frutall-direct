@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import CampoPassword from '@/components/CampoPassword'
 
 import { supabase } from '@/lib/supabaseClient'
 
@@ -40,13 +41,7 @@ export default function ResetPasswordPage() {
           Nueva contraseña
         </h1>
 
-        <input
-          type="password"
-          placeholder="Nueva contraseña"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full p-4 rounded-2xl bg-gray-100 mb-4"
-        />
+        <CampoPassword value={password} onChange={setPassword} placeholder="Nueva contraseña" autoComplete="new-password" />
 
         <button
           onClick={actualizarPassword}
