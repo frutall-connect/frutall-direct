@@ -16,6 +16,8 @@ export default function BusquedaVoz({onTexto}:{onTexto:(s:string)=>void}) {
    r.onend=()=>setActivo(false);setActivo(true);setMensaje('');r.start()
   } catch {setActivo(false);setMensaje('No se pudo iniciar el micrófono.')}
  }
- return <span><button type="button" disabled={activo} onClick={escuchar} className="rounded-xl border px-3 py-2">{activo?'Escuchando…':'Buscar por voz'}</button>
+ return <span><button type="button" disabled={activo} onClick={escuchar} aria-label={activo?'Escuchando':'Buscar por voz'} title="Buscar por voz" className={'flex h-11 w-11 items-center justify-center rounded-xl border '+(activo?'bg-green-100 text-green-800':'text-green-800')}>
+ <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button>
+ {activo && <small role="status">Escuchando…</small>}
  {mensaje && <small role="status" className="block">{mensaje}</small>}</span>
 }

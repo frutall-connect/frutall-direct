@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
+import ComprasConnect from '@/components/connect/ComprasConnect'
 import BusquedaVoz from '@/components/connect/BusquedaVoz'
 import { zonas, zonaDe, distancia } from '@/lib/connectGeografia'
 import FotoProduccion from '@/components/connect/FotoProduccion'
@@ -123,7 +124,7 @@ export default function Connect() {
   const boton = 'rounded-xl bg-green-700 px-4 py-2 font-bold text-white disabled:opacity-50'
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
     <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
-    <p className="text-xs text-green-800">Connect · espacios separados 5</p>
+    <p className="text-xs text-green-800">Connect · solicitudes de compra 6</p>
     {!loaded && <p>Cargando tu espacio…</p>}
     {mensaje && <p role="status" className="rounded-xl bg-amber-50 p-3">{mensaje}</p>}
     {loaded && rol && !esAdmin && dual && <p className="rounded-xl bg-amber-50 p-4">Esta cuenta tiene dos perfiles de Connect. Un administrador debe revisar cuál corresponde antes de continuar.</p>}
@@ -207,6 +208,7 @@ export default function Connect() {
       {editId && <button type="button" className="ml-3 underline" onClick={() => { setEditId(null); setFoto(null); setZonaOrigen(''); setSugeridas([]); setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio('') }}>Cancelar</button>}
     </form>
 
+      <ComprasConnect modo="productor" />
       <h3 className="text-xl font-bold">Mis producciones</h3>
       {ofertas.length === 0 && <p>Aún no has publicado producciones.</p>}
       {ofertas.map(o=><article key={o.id} className="rounded-xl border p-4">
@@ -235,6 +237,7 @@ export default function Connect() {
         </select>
       </label> : <p className="text-sm">Tu población aún no está asociada a una zona. Administración puede revisarla.</p>}
       <p className="text-sm">Distancias orientativas en línea recta entre centros de zona. Las ofertas sin zona reconocida quedan al final.</p>
+      <ComprasConnect modo="comprador" />
       <h3 className="font-bold">{visibles.length} ofertas encontradas</h3>
       {visibles.length === 0 && <p>No hay ofertas que coincidan.</p>}
       {visibles.map(o=><article key={o.id} className="rounded-xl border p-4">
@@ -242,6 +245,7 @@ export default function Connect() {
         <h3 className="font-bold">{o.producto} {o.variedad}</h3>
         <p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p>
         {distanciaOferta(o) !== null && <p>≈ {distanciaOferta(o)} km</p>}
+        <ComprasConnect modo="solicitar" ofertaId={o.id} producto={o.producto+' '+o.variedad} disponible={o.cantidad_kg} precio={o.precio_kg} onCambio={()=>void cargar().catch(e=>setMensaje(String(e.message)))} />
       </article>)}
     </section>}
     <Link href="/espacios" className="text-green-800 underline">Volver a mis espacios</Link>
