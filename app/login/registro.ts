@@ -55,27 +55,29 @@ async function prepararPerfil(): Promise<'listo' | 'incompleto' | 'pendiente'> {
 }
 
 async function comprobarAutorizacion(rol: string, metadata: Record<string, unknown>): Promise<'listo' | 'pendiente'> {
-  if (rol.trim().toLowerCase() !== 'cliente') return 'listo'
-  if (metadata.espacio_solicitado === 'connect' || metadata.espacio_solicitado === 'connect_almacen') {
-    const comprador = metadata.espacio_solicitado === 'connect_almacen'
+  if (['admin','superadmin'].includes(rol.trim().toLowerCase())) return 'listo'
+  const { data: almacen, error: errorAlmacen } = await supabase.rpc('h360_mi_almacen')
+  if (errorAlmacen) throw errorAlmacen
+  const { data: productor, error: errorProductor } = await supabase.rpc('h360_mi_productor')
+  if (errorProductor) throw errorProductor
+  const estado = (perfil: unknown) => perfil && typeof perfil === 'object' && 'estado' in perfil ? perfil.estado : null
+  const estadoAlmacen = estado(almacen)
+  const estadoProductor = estado(productor)
+  if (estadoAlmacen === 'aprobado' && (!productor || estadoProductor === 'suspendido')) return 'listo'
+  if (estadoProductor === 'aprobado' && (!almacen || estadoAlmacen === 'suspendido')) return 'listo'
+  if (almacen && productor) return 'pendiente'
+  if (almacen || productor) return 'pendiente'
+  const espacio = metadata.espacio_solicitado
+  if (espacio === 'connect' || espacio === 'connect_almacen') {
     const datos = datosDelRegistro(metadata)
-    if (datos) {
-      const { error } = await supabase.rpc(comprador ? 'h360_almacen_solicitar' : 'h360_productor_solicitar', { p_nombre: datos.empresa })
-      if (error) throw error
-    }
-    const { data: productor, error } = await supabase.rpc(comprador ? 'h360_mi_almacen' : 'h360_mi_productor')
+    if (!datos) return 'pendiente'
+    const { error } = await supabase.rpc(espacio === 'connect_almacen' ? 'h360_almacen_solicitar' : 'h360_productor_solicitar', { p_nombre: datos.empresa })
     if (error) throw error
-    return productor && typeof productor === 'object' && 'estado' in productor && productor.estado === 'aprobado' ? 'listo' : 'pendiente'
+    return 'pendiente'
   }
   const { data, error } = await supabase.rpc('frutall_mis_modalidades')
   if (error) throw error
-  if (data && typeof data === 'object' && 'autorizado' in data && data.autorizado === true) return 'listo'
-  const { data: almacen, error: errorAlmacen } = await supabase.rpc('h360_mi_almacen')
-  if (errorAlmacen) throw errorAlmacen
-  if (almacen && typeof almacen === 'object' && 'estado' in almacen && almacen.estado === 'aprobado') return 'listo'
-  const { data: productor, error: errorProductor } = await supabase.rpc('h360_mi_productor')
-  if (errorProductor) throw errorProductor
-  return productor && typeof productor === 'object' && 'estado' in productor && productor.estado === 'aprobado' ? 'listo' : 'pendiente'
+  return data && typeof data === 'object' && 'autorizado' in data && data.autorizado === true ? 'listo' : 'pendiente'
 }
 
 async function cerrarSesionPendiente(resultado: 'listo' | 'incompleto' | 'pendiente') {
