@@ -91,6 +91,41 @@ export default function Connect() {
   useEffect(() => {
     void cargar().catch(e => { setMensaje(String(e.message)); setLoaded(true) })
   }, [])
+  useEffect(() => {
+    if (!esComprador) return
+    let activo = true
+    let consultando = false
+    async function actualizarDisponibilidad() {
+      if (document.visibilityState !== 'visible' || consultando) return
+      consultando = true
+      try {
+        const { data, error } = await supabase.rpc('h360_listar_ofertas', { p_propias: false })
+        if (!activo || error) return
+        const lista = (data || []) as Oferta[]
+        setOfertas(lista)
+        const enlaces: Record<string,string> = {}
+        await Promise.all(lista.filter(o => o.foto_path).map(async o => {
+          const { data: fotoFirmada } = await supabase.storage.from('h360-producciones').createSignedUrl(o.foto_path!, 600)
+          if (fotoFirmada?.signedUrl) enlaces[o.id] = fotoFirmada.signedUrl
+        }))
+        if (activo) setFotos(enlaces)
+      } catch {
+        // La siguiente actualización volverá a intentarlo.
+      } finally { consultando = false }
+    }
+    const actualizar = () => { void actualizarDisponibilidad() }
+    const timer = window.setInterval(actualizar, 30000)
+    window.addEventListener('focus', actualizar)
+    document.addEventListener('visibilitychange', actualizar)
+    window.addEventListener('h360-solicitudes-actualizadas', actualizar)
+    return () => {
+      activo = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', actualizar)
+      document.removeEventListener('visibilitychange', actualizar)
+      window.removeEventListener('h360-solicitudes-actualizadas', actualizar)
+    }
+  }, [esComprador])
   async function ejecutar(nombreFuncion: string, args: Record<string, unknown>, limpiar = false) {
     if (busy) return
     setBusy(true); setMensaje('')
@@ -124,7 +159,7 @@ export default function Connect() {
   const boton = 'rounded-xl bg-green-700 px-4 py-2 font-bold text-white disabled:opacity-50'
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
     <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
-    <p className="text-xs text-green-800">Connect · compras 7</p>
+    <p className="text-xs text-green-800">Connect · disponibilidad 8</p>
     {!loaded && <p>Cargando tu espacio…</p>}
     {mensaje && <p role="status" className="rounded-xl bg-amber-50 p-3">{mensaje}</p>}
     {loaded && rol && !esAdmin && dual && <p className="rounded-xl bg-amber-50 p-4">Esta cuenta tiene dos perfiles de Connect. Un administrador debe revisar cuál corresponde antes de continuar.</p>}
@@ -238,6 +273,7 @@ export default function Connect() {
       </label> : <p className="text-sm">Tu población aún no está asociada a una zona. Administración puede revisarla.</p>}
       <p className="text-sm">Distancias orientativas en línea recta entre centros de zona. Las ofertas sin zona reconocida quedan al final.</p>
       <ComprasConnect modo="comprador" />
+      <p className="text-sm">La disponibilidad se actualiza cada 30 segundos mientras esta pantalla está abierta.</p>
       <h3 className="font-bold">{visibles.length} ofertas encontradas</h3>
       {visibles.length === 0 && <p>No hay ofertas que coincidan.</p>}
       {visibles.map(o=><article key={o.id} className="rounded-xl border p-4">
