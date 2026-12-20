@@ -17,7 +17,17 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   setLista((data || []) as Solicitud[])
  }
  useEffect(()=>{
-  if(modo==='solicitar') return
+  async function cancelar(id:string){
+  if(!window.confirm('¿Cancelar esta solicitud pendiente?')) return
+  setOcupado(true);setMensaje('')
+  try {
+   const {error}=await supabase.rpc('h360_cancelar_compra',{p_id:id})
+   if(error) throw new Error(error.message)
+   setMensaje('Solicitud cancelada.');window.dispatchEvent(new Event(canal))
+  } catch(e){setMensaje(e instanceof Error?e.message:'No se pudo cancelar.')}
+  finally{setOcupado(false)}
+ }
+ if(modo==='solicitar') return
   void cargar()
   const actualizar=()=>{void cargar()}
   window.addEventListener(canal,actualizar)
@@ -28,7 +38,7 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   if(!ofertaId || !Number.isFinite(n) || n<=0 || n>disponible){setMensaje('Indica una cantidad válida dentro de los kilos disponibles.');return}
   setOcupado(true);setMensaje('')
   try {
-   const {error}=await supabase.rpc('h360_solicitar_compra',{p_oferta:ofertaId,p_kg:n})
+   const {error}=await supabase.rpc('h360_solicitar_compra_v2',{p_oferta:ofertaId,p_kg:n,p_precio:precio})
    if(error) throw new Error(error.message)
    setMensaje('Solicitud enviada al productor. Pendiente de confirmación.');setKg('');setAbierto(false)
    window.dispatchEvent(new Event(canal));onCambio?.()
@@ -50,17 +60,20 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   {abierto && <form className="space-y-2 rounded-xl bg-green-50 p-3" onSubmit={e=>{e.preventDefault();void enviar()}}>
    <label className="block">Cantidad (kg)<input className="block w-full rounded-lg border p-2" type="number" min="0.001" max={disponible} step="0.001" required value={kg} onChange={e=>setKg(e.target.value)}/></label>
    <p>{producto} · {precio} €/kg</p>
+   {Number(kg)>0 && <p>Importe orientativo: {(Number(kg)*precio).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}</p>}
    <button disabled={ocupado} className="rounded-lg bg-green-700 px-3 py-2 text-white">Enviar solicitud</button>
    <button type="button" className="ml-3 underline" onClick={()=>setAbierto(false)}>Cancelar</button>
   </form>}
   {mensaje && <p role="status">{mensaje}</p>}
  </div>
  return <section className="space-y-2 rounded-xl border p-4">
+  <button type="button" className="rounded-lg border px-3 py-2" onClick={()=>void cargar()} disabled={ocupado}>Actualizar solicitudes</button>
   <h3 className="font-bold">{modo==='productor'?'Solicitudes recibidas':'Mis solicitudes de compra'}</h3>
   {mensaje && <p role="status">{mensaje}</p>}
   {lista.length===0 && <p>Todavía no hay solicitudes.</p>}
   {lista.map(x=><article key={x.id} className="rounded-lg bg-slate-50 p-3">
    <strong>{x.producto} {x.variedad}</strong><p>{modo==='productor'?'Comprador':'Productor'}: {x.contraparte}</p><p>{x.kg} kg · {x.precio} €/kg · {x.estado}</p>
+   {modo==='comprador' && x.estado==='pendiente' && <button type="button" disabled={ocupado} className="mt-2 underline" onClick={()=>void cancelar(x.id)}>Cancelar solicitud</button>}
    {modo==='productor' && x.estado==='pendiente' && <div className="mt-2 flex gap-3">
     <button disabled={ocupado} className="rounded-lg bg-green-700 px-3 py-2 text-white" onClick={()=>void responder(x.id,true)}>Confirmar</button>
     <button disabled={ocupado} className="rounded-lg border px-3 py-2" onClick={()=>void responder(x.id,false)}>Rechazar</button>
