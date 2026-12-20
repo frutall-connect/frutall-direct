@@ -17,6 +17,15 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   setLista((data || []) as Solicitud[])
  }
  useEffect(()=>{
+ if(modo==='solicitar') return
+  void cargar()
+  const actualizar=()=>{if(document.visibilityState === 'visible') void cargar()}
+  const timer=window.setInterval(actualizar,30000)
+  window.addEventListener('focus',actualizar)
+  document.addEventListener('visibilitychange',actualizar)
+  window.addEventListener(canal,actualizar)
+  return ()=>{window.clearInterval(timer);window.removeEventListener(canal,actualizar);window.removeEventListener('focus',actualizar);document.removeEventListener('visibilitychange',actualizar)}
+ },[modo])
   async function cancelar(id:string){
   if(!window.confirm('¿Cancelar esta solicitud pendiente?')) return
   setOcupado(true);setMensaje('')
@@ -27,12 +36,6 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   } catch(e){setMensaje(e instanceof Error?e.message:'No se pudo cancelar.')}
   finally{setOcupado(false)}
  }
- if(modo==='solicitar') return
-  void cargar()
-  const actualizar=()=>{void cargar()}
-  window.addEventListener(canal,actualizar)
-  return ()=>window.removeEventListener(canal,actualizar)
- },[modo])
  async function enviar(){
   const n=Number(kg.replace(',','.'))
   if(!ofertaId || !Number.isFinite(n) || n<=0 || n>disponible){setMensaje('Indica una cantidad válida dentro de los kilos disponibles.');return}
