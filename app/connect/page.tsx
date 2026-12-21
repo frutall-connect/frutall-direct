@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+
 import { supabase } from '@/lib/supabaseClient'
 import ComprasConnect from '@/components/connect/ComprasConnect'
 import BusquedaVoz from '@/components/connect/BusquedaVoz'
@@ -159,7 +159,7 @@ export default function Connect() {
   const boton = 'rounded-xl bg-green-700 px-4 py-2 font-bold text-white disabled:opacity-50'
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
     <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
-    <p className="text-xs text-green-800">Connect · disponibilidad 8</p>
+
     {!loaded && <p>Cargando tu espacio…</p>}
     {mensaje && <p role="status" className="rounded-xl bg-amber-50 p-3">{mensaje}</p>}
     {loaded && rol && !esAdmin && dual && <p className="rounded-xl bg-amber-50 p-4">Esta cuenta tiene dos perfiles de Connect. Un administrador debe revisar cuál corresponde antes de continuar.</p>}
@@ -246,9 +246,9 @@ export default function Connect() {
       <ComprasConnect modo="productor" />
       <h3 className="text-xl font-bold">Mis producciones</h3>
       {ofertas.length === 0 && <p>Aún no has publicado producciones.</p>}
-      {ofertas.map(o=><article key={o.id} className="rounded-xl border p-4">
+      {ofertas.map(o=><article key={o.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         {fotos[o.id] && <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="mb-3 h-40 w-full rounded-xl object-cover" />}
-        <h3 className="font-bold">{o.producto} {o.variedad}</h3>
+        <h3 className="text-xl font-black text-green-900">{o.producto} {o.variedad}</h3>
         <p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p><p>{o.estado}</p>
         <div className="mt-2 flex gap-4">
           <button type="button" className="underline" onClick={()=>editar(o)}>Editar</button>
@@ -276,14 +276,22 @@ export default function Connect() {
       <p className="text-sm">La disponibilidad se actualiza cada 30 segundos mientras esta pantalla está abierta.</p>
       <h3 className="font-bold">{visibles.length} ofertas encontradas</h3>
       {visibles.length === 0 && <p>No hay ofertas que coincidan.</p>}
-      {visibles.map(o=><article key={o.id} className="rounded-xl border p-4">
-        {fotos[o.id] && <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="mb-3 h-40 w-full rounded-xl object-cover" />}
-        <h3 className="font-bold">{o.producto} {o.variedad}</h3>
-        <p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p>
-        {distanciaOferta(o) !== null && <p>≈ {distanciaOferta(o)} km</p>}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {visibles.map(o=><article key={o.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {fotos[o.id] ? <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="h-44 w-full object-cover" /> :
+          <div className="flex h-28 items-center justify-center bg-green-50 text-5xl" aria-label="Sin fotografía">🌱</div>}
+        <div className="space-y-2 p-4">
+        <h3 className="text-xl font-black text-green-900">{o.producto} {o.variedad}</h3>
+        <p className="text-2xl font-black text-green-700">{Number(o.precio_kg).toLocaleString('es-ES')} €/kg</p>
+        <p className="text-sm text-slate-600">📍 {o.municipio}{distanciaOferta(o) !== null ? ' · ≈ '+distanciaOferta(o)+' km' : ''}</p>
+        <p className="font-semibold">{Number(o.cantidad_kg).toLocaleString('es-ES')} kg disponibles</p>
         <ComprasConnect modo="solicitar" ofertaId={o.id} producto={o.producto+' '+o.variedad} disponible={o.cantidad_kg} precio={o.precio_kg} onCambio={()=>void cargar().catch(e=>setMensaje(String(e.message)))} />
+        </div>
       </article>)}
+      </div>
     </section>}
-    <Link href="/espacios" className="text-green-800 underline">Volver a mis espacios</Link>
+
   </main>
 }
+
+

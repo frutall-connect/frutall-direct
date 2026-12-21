@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import CampoPassword from '@/components/CampoPassword'
+import { resolverDestino } from '@/lib/resolverDestino'
 import { registrarAccesoSeguridad } from '@/lib/registrarAccesoSeguridad'
 import AvisoSeguridadAcceso from '@/components/AvisoSeguridadAcceso'
 import TerminosAcceso from '@/components/TerminosAcceso'
@@ -69,7 +70,7 @@ export default function LoginPage() {
       if (resultado === 'pendiente') {
         setRegistroEnviado('pendiente')
       } else {
-        window.location.href = resultado === 'incompleto' ? '/cuenta' : '/espacios'
+        window.location.href = resultado === 'incompleto' ? '/cuenta' : (await resolverDestino()).inicio
       }
     } catch {
       console.error('Error al iniciar sesión o preparar el perfil')
@@ -113,7 +114,7 @@ export default function LoginPage() {
       } else if (resultado === 'pendiente') {
         setRegistroEnviado('pendiente')
       } else {
-        window.location.href = resultado === 'incompleto' ? '/cuenta' : '/espacios'
+        window.location.href = resultado === 'incompleto' ? '/cuenta' : (await resolverDestino()).inicio
       }
     } catch (error) {
       const fallo = error as { code?: string; message?: string }
@@ -485,5 +486,6 @@ export default function LoginPage() {
   )
 
 }
+
 
 

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { ChevronDown, Menu, X } from 'lucide-react'
 import { FaArrowLeft, FaWhatsapp } from 'react-icons/fa'
 import { supabase } from '@/lib/supabaseClient'
+import { resolverDestino } from '@/lib/resolverDestino'
 
 type MenuLink = { href: string; label: string; icon: string }
 type MenuGroupId = 'comprar' | 'cuenta' | 'admin' | 'almacen'
@@ -90,58 +91,33 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
       }
 
       setAutenticado(true)
-      const { data: rolActual, error: errorRol } = await supabase.rpc('frutall_rol_comercial')
+      const destino = await resolverDestino()
       if (!vigente) return
-      if (errorRol || typeof rolActual !== 'string') {
-        await supabase.auth.signOut()
-        if (vigente) {
-          setAccesoCargado(true)
-          router.replace('/login')
-        }
-        return
-      }
-
-      const normalizado = rolActual.trim().toLowerCase()
-      let directo = ['admin', 'superadmin', 'almacen'].includes(normalizado)
-      let productorAprobado = false
-      if (normalizado === 'cliente') {
-        const { data: permisos, error: errorPermisos } = await supabase.rpc('frutall_mis_modalidades')
-        directo = !errorPermisos && Boolean(permisos && typeof permisos === 'object'
-          && 'autorizado' in permisos && permisos.autorizado === true)
-      }
-      if (['cliente', 'productor'].includes(normalizado)) {
-        const { data: productor, error } = await supabase.rpc('h360_mi_productor')
-        productorAprobado = !error && Boolean(productor && typeof productor === 'object'
-          && 'estado' in productor && productor.estado === 'aprobado')
-      }
-      const { data: almacenConnect, error: errorAlmacen } = await supabase.rpc('h360_mi_almacen')
-      const compradorConnect = !errorAlmacen && Boolean(almacenConnect && typeof almacenConnect === 'object'
-        && 'estado' in almacenConnect && almacenConnect.estado === 'aprobado')
-      const connect = ['admin', 'superadmin'].includes(normalizado) || productorAprobado || compradorConnect
+      const normalizado = destino.rol
+      const directo = destino.direct
+      const connect = destino.connect
       const rutaConnect = pathname === '/connect' || pathname.startsWith('/connect/')
+      const rutaAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
+      const rutaAlmacen = pathname === '/almacen' || pathname.startsWith('/almacen/')
       const selector = pathname === '/espacios'
-      const autorizado = selector ? (directo || connect) : rutaConnect ? (connect || (directo && ['cliente','almacen'].includes(normalizado))) : directo
-      if (vigente) { setDirectPermitido(directo); setConnectPermitido(connect || (directo && ['cliente','almacen'].includes(normalizado))) }
-      if (!vigente) return
+      setDirectPermitido(directo)
+      setConnectPermitido(connect || destino.administrador)
+      const autorizado = destino.administrador || (selector ? (directo || connect)
+        : pathname === "/cuenta" && destino.inicio === "/login?estado=pendiente" ? true : rutaAdmin || rutaAlmacen ? false : rutaConnect ? connect : directo)
       if (!autorizado) {
-        await supabase.auth.signOut()
-        if (vigente) {
-          setAutenticado(false)
-          setRol('')
-          setAccesoCargado(true)
-          router.replace(directo || connect ? '/espacios' : '/login?estado=pendiente')
-        }
+        setAccesoCargado(true)
+        setAccesoPermitido(false)
+        router.replace(destino.inicio === '/login?estado=pendiente' ? '/login?estado=pendiente' : destino.inicio)
         return
       }
-
       setRol(normalizado)
       setAccesoPermitido(true)
       setAccesoCargado(true)
     }
 
-    void validarAcceso()
+    void validarAcceso().catch(() => { if (vigente) { setAccesoPermitido(false); setAccesoCargado(true); router.replace("/login?estado=pendiente") } })
     const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      window.setTimeout(() => { if (vigente) void validarAcceso() }, 0)
+      window.setTimeout(() => { if (vigente) void validarAcceso().catch(() => { if (vigente) { setAccesoPermitido(false); setAccesoCargado(true); router.replace("/login?estado=pendiente") } }) }, 0)
     })
 
     return () => {
@@ -242,7 +218,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
       {mostrarCabecera && (
         <header className="sticky top-0 z-[100] border-b border-black/10 bg-[#f5f3eb]/95 shadow-sm backdrop-blur">
           <div className="relative mx-auto flex h-16 max-w-screen-lg items-center justify-between px-4">
-            <Link href="/espacios" aria-label="Hortofrut360, mis espacios" className="min-w-0 shrink">
+            <Link href={rol === "admin" || rol === "superadmin" ? "/admin" : connectPermitido && !directPermitido ? "/connect" : "/"} aria-label="Hortofrut360, inicio" className="min-w-0 shrink">
               <Image src="/logo-hortofrut360.png" alt="Hortofrut360" width={640} height={130} priority className="block h-auto max-h-8 w-[min(43vw,180px)] object-contain sm:max-h-10 sm:w-[200px]" />
             </Link>
 
@@ -275,7 +251,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
               <>
                 <button type="button" aria-label="Cerrar menú" onClick={() => setMenuAbierto(false)} className="fixed inset-16 z-40 cursor-default" />
                 <nav id="menu-principal-frutall" aria-label="Menú principal" className="absolute right-3 top-full z-50 mt-2 max-h-[80vh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border border-gray-200 bg-white py-2 shadow-2xl">
-                  <Link href="/espacios" onClick={() => setMenuAbierto(false)} className="block border-b px-4 py-3 font-bold text-green-800">🌐 Mis espacios</Link>
+                  
                   {directPermitido && <Link href="/" onClick={() => setMenuAbierto(false)} aria-current={pathname === '/' ? 'page' : undefined} className="block border-b border-gray-100 px-4 py-3 font-bold text-gray-900 hover:bg-gray-50">🏠 Inicio</Link>}
                   {directPermitido && grupo('comprar', 'Compra', '🛍️', autenticado ? linksCompra : linksCompra.filter(enlace => enlace.href === '/productos' || enlace.href === '/ofertas' || enlace.href === '/carrito'))}
                   {autenticado && directPermitido && grupo('cuenta', 'Mi cuenta', '👤', [{ href: '/cuenta', label: 'Datos de mi cuenta', icon: '⚙️' }])}
@@ -305,3 +281,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
     </>
   )
 }
+
+
+
+
