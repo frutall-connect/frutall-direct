@@ -1,0 +1,7 @@
+const {createECDH}=require('node:crypto')
+const e=createECDH('prime256v1')
+e.generateKeys()
+let d=e.getPrivateKey()
+if(d.length<32) d=Buffer.concat([Buffer.alloc(32-d.length),d])
+console.log('NEXT_PUBLIC_VAPID_PUBLIC_KEY='+e.getPublicKey().toString('base64url'))
+console.log('VAPID_PRIVATE_KEY='+d.toString('base64url'))
