@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { supabase } from '@/lib/supabaseClient'
 import ComprasConnect from '@/components/connect/ComprasConnect'
+import AvisosConnect from '@/components/connect/AvisosConnect'
 import BusquedaVoz from '@/components/connect/BusquedaVoz'
 import { ConfigurarFlash, EtiquetaFlash } from '@/components/connect/OfertaFlash'
 import { zonas, zonaDe, distancia } from '@/lib/connectGeografia'
@@ -176,6 +177,7 @@ export default function Connect() {
       <h1 className="mt-2 text-3xl font-black sm:text-4xl">{esProductor ? 'Mis producciones' : esComprador ? 'Mercado de origen' : esAdmin ? 'Gestión de Connect' : 'Producciones en origen'}</h1>
       <p className="mt-2 text-green-50">{esProductor ? 'Publica tus cosechas y gestiona las solicitudes.' : esComprador ? 'Encuentra producciones próximas y solicita mercancía.' : 'Gestión profesional de producciones y compradores.'}</p>
     </header>
+    {loaded && (esProductor || esComprador) && <AvisosConnect />}
     {loaded && (esProductor || esComprador) && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <div className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">{esProductor ? 'Mis ofertas' : 'Ofertas disponibles'}</p><p className="text-3xl font-black text-green-800">{esProductor ? ofertas.length : visibles.length}</p></div>
       <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4"><p className="text-sm text-orange-800">Flash vigentes</p><p className="text-3xl font-black text-orange-800">{ofertas.filter(o=>fechasFlash[o.id] && Date.parse(fechasFlash[o.id])>ahora).length}</p></div>
@@ -319,6 +321,7 @@ export default function Connect() {
 
   </main>
 }
+
 
 
 

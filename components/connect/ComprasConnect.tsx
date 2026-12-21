@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
+import ChatConnect from './ChatConnect'
 
 type Solicitud = { id:string; producto:string; variedad:string; kg:number; precio:number; estado:string; creado_en:string; contraparte:string }
 type Props = { modo:'productor'|'comprador'|'solicitar'; ofertaId?:string; producto?:string; disponible?:number; precio?:number; onCambio?:()=>void }
@@ -32,7 +33,7 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   try {
    const {error}=await supabase.rpc('h360_cancelar_compra',{p_id:id})
    if(error) throw new Error(error.message)
-   setMensaje('Solicitud cancelada.');window.dispatchEvent(new Event(canal))
+   setMensaje('Solicitud cancelada.');window.dispatchEvent(new Event(canal));window.dispatchEvent(new Event('h360-avisos-connect'))
   } catch(e){setMensaje(e instanceof Error?e.message:'No se pudo cancelar.')}
   finally{setOcupado(false)}
  }
@@ -44,7 +45,7 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
    const {error}=await supabase.rpc('h360_solicitar_compra_v2',{p_oferta:ofertaId,p_kg:n,p_precio:precio})
    if(error) throw new Error(error.message)
    setMensaje('Solicitud enviada al productor. Pendiente de confirmación.');setKg('');setAbierto(false)
-   window.dispatchEvent(new Event(canal));onCambio?.()
+   window.dispatchEvent(new Event(canal));window.dispatchEvent(new Event('h360-avisos-connect'));onCambio?.()
   } catch(e){setMensaje(e instanceof Error?e.message:'No se pudo enviar la solicitud. Comprueba los kilos disponibles.')}
   finally{setOcupado(false)}
  }
@@ -53,7 +54,7 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   try {
    const {error}=await supabase.rpc('h360_responder_compra',{p_id:id,p_aceptar:aceptar})
    if(error) throw new Error(error.message)
-   setMensaje(aceptar?'Compra confirmada.':'Solicitud rechazada.'); window.dispatchEvent(new Event(canal))
+   setMensaje(aceptar?'Compra confirmada.':'Solicitud rechazada.'); window.dispatchEvent(new Event(canal));window.dispatchEvent(new Event('h360-avisos-connect'))
    await cargar()
   } catch(e){setMensaje(e instanceof Error?e.message:'No se pudo responder.')}
   finally{setOcupado(false)}
@@ -74,8 +75,9 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   <h3 className="font-bold">{modo==='productor'?'Solicitudes recibidas':'Mis solicitudes de compra'}</h3>
   {mensaje && <p role="status">{mensaje}</p>}
   {lista.length===0 && <p>Todavía no hay solicitudes.</p>}
-  {lista.map(x=><article key={x.id} className="rounded-lg bg-slate-50 p-3">
+  {lista.map(x=><article id={"solicitud-connect-"+x.id} key={x.id} className="rounded-lg bg-slate-50 p-3">
    <strong>{x.producto} {x.variedad}</strong><p>{modo==='productor'?'Comprador':'Productor'}: {x.contraparte}</p><p>{x.kg} kg · {x.precio} €/kg · {x.estado}</p>
+   <ChatConnect id={x.id} />
    {modo==='comprador' && x.estado==='pendiente' && <button type="button" disabled={ocupado} className="mt-2 underline" onClick={()=>void cancelar(x.id)}>Cancelar solicitud</button>}
    {modo==='productor' && x.estado==='pendiente' && <div className="mt-2 flex gap-3">
     <button disabled={ocupado} className="rounded-lg bg-green-700 px-3 py-2 text-white" onClick={()=>void responder(x.id,true)}>Confirmar</button>
@@ -84,3 +86,7 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   </article>)}
  </section>
 }
+
+
+
+
