@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import CampoPassword from '@/components/CampoPassword'
+import { registrarAccesoSeguridad } from '@/lib/registrarAccesoSeguridad'
+import AvisoSeguridadAcceso from '@/components/AvisoSeguridadAcceso'
 import TerminosAcceso from '@/components/TerminosAcceso'
 
 import { supabase } from '@/lib/supabaseClient'
@@ -63,6 +65,7 @@ export default function LoginPage() {
     setErrorAcceso('')
     try {
       const resultado = await iniciarSesion(email, password)
+      if (resultado !== 'pendiente') { const registrado = await registrarAccesoSeguridad(); if (!registrado) console.warn('No se pudo registrar el acceso de seguridad') }
       if (resultado === 'pendiente') {
         setRegistroEnviado('pendiente')
       } else {
@@ -394,6 +397,7 @@ export default function LoginPage() {
 
           <CampoPassword value={password} onChange={setPassword} autoComplete={modoRegistro ? 'new-password' : 'current-password'} />
 
+          <AvisoSeguridadAcceso />
           <TerminosAcceso aceptado={aceptaAcceso} alCambiar={setAceptaAcceso} />
 
           {!modoRegistro ? (
@@ -481,4 +485,5 @@ export default function LoginPage() {
   )
 
 }
+
 
