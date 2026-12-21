@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import ComprasConnect from '@/components/connect/ComprasConnect'
 import BusquedaVoz from '@/components/connect/BusquedaVoz'
+import { ConfigurarFlash, EtiquetaFlash } from '@/components/connect/OfertaFlash'
 import { zonas, zonaDe, distancia } from '@/lib/connectGeografia'
 import FotoProduccion from '@/components/connect/FotoProduccion'
 import ReferenciaMercado, { GestionReferencias } from '@/components/connect/ReferenciaMercado'
@@ -18,6 +19,9 @@ export default function Connect() {
   const [almacenes, setAlmacenes] = useState<Productor[]>([])
   const [productores, setProductores] = useState<Productor[]>([])
   const [ofertas, setOfertas] = useState<Oferta[]>([])
+  const [fechasFlash, setFechasFlash] = useState<Record<string,string>>({})
+  const [ahora, setAhora] = useState(()=>Date.now())
+  const [flashDisponible, setFlashDisponible] = useState(false)
   const [producto, setProducto] = useState('')
   const [variedad, setVariedad] = useState('')
   const [municipio, setMunicipio] = useState('')
@@ -47,8 +51,8 @@ export default function Connect() {
     .normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
     .replace(/\b(naranjas|mandarinas|manzanas|peras|tomates|aguacates|limones|patatas|cebollas)\b/g, palabra => palabra.slice(0,-1))
   const palabras = normalizarBusqueda(busqueda).split(/\s+/).filter(Boolean)
-  const visibles = ofertas.filter(o => !esComprador || palabras.every(p => normalizarBusqueda([o.producto, o.variedad].join(' ')).includes(p))
-    && (!radio || !origenComprador || distanciaOferta(o) === null || distanciaOferta(o)! <= radio))
+  const visibles = ofertas.filter(o => !esComprador || ((!fechasFlash[o.id] || Date.parse(fechasFlash[o.id]) > ahora) && palabras.every(p => normalizarBusqueda([o.producto, o.variedad].join(' ')).includes(p))
+    && (!radio || !origenComprador || distanciaOferta(o) === null || distanciaOferta(o)! <= radio)))
     .sort((a,b) => origenComprador ? (distanciaOferta(a) ?? 99999) - (distanciaOferta(b) ?? 99999) : 0)
   const municipios = [...new Set([...zonas.flatMap(z => z.municipios), ...ofertas.map(o => o.municipio)])].sort((a,b) => a.localeCompare(b, 'es'))
 
@@ -79,6 +83,9 @@ export default function Connect() {
       if (error) throw new Error(error.message)
       const lista = (data || []) as Oferta[]
       setOfertas(lista)
+      const {data: fechas, error: errorFechas} = await supabase.rpc('h360_fechas_flash', {p_propias: !admin && !comprador})
+      setFlashDisponible(!errorFechas)
+      setFechasFlash(!errorFechas && fechas && typeof fechas === 'object' ? fechas as Record<string,string> : {})
       const enlaces: Record<string,string> = {}
       await Promise.all(lista.filter(o => o.foto_path).map(async o => {
         const { data: fotoFirmada } = await supabase.storage.from('h360-producciones').createSignedUrl(o.foto_path!, 600)
@@ -103,6 +110,12 @@ export default function Connect() {
         if (!activo || error) return
         const lista = (data || []) as Oferta[]
         setOfertas(lista)
+        const {data: fechas, error: errorFechas} = await supabase.rpc('h360_fechas_flash',{p_propias:false})
+        if(activo) {
+          setFlashDisponible(!errorFechas)
+          if(!errorFechas && fechas && typeof fechas === 'object') setFechasFlash(fechas as Record<string,string>)
+        }
+
         const enlaces: Record<string,string> = {}
         await Promise.all(lista.filter(o => o.foto_path).map(async o => {
           const { data: fotoFirmada } = await supabase.storage.from('h360-producciones').createSignedUrl(o.foto_path!, 600)
@@ -157,8 +170,17 @@ export default function Connect() {
   }
   const input = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2'
   const boton = 'rounded-xl bg-green-700 px-4 py-2 font-bold text-white disabled:opacity-50'
-  return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 pb-24">
-    <h1 className="text-3xl font-black text-green-800">Hortofrut360 Connect</h1>
+  return <main className="mx-auto max-w-6xl space-y-5 px-4 py-8 pb-24">
+        <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-green-900 via-green-700 to-emerald-500 p-6 text-white shadow-md sm:p-8">
+      <p className="text-xs font-bold uppercase tracking-widest text-green-100">Hortofrut360 · Connect</p>
+      <h1 className="mt-2 text-3xl font-black sm:text-4xl">{esProductor ? 'Mis producciones' : esComprador ? 'Mercado de origen' : esAdmin ? 'Gestión de Connect' : 'Producciones en origen'}</h1>
+      <p className="mt-2 text-green-50">{esProductor ? 'Publica tus cosechas y gestiona las solicitudes.' : esComprador ? 'Encuentra producciones próximas y solicita mercancía.' : 'Gestión profesional de producciones y compradores.'}</p>
+    </header>
+    {loaded && (esProductor || esComprador) && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">{esProductor ? 'Mis ofertas' : 'Ofertas disponibles'}</p><p className="text-3xl font-black text-green-800">{esProductor ? ofertas.length : visibles.length}</p></div>
+      <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4"><p className="text-sm text-orange-800">Flash vigentes</p><p className="text-3xl font-black text-orange-800">{ofertas.filter(o=>fechasFlash[o.id] && Date.parse(fechasFlash[o.id])>ahora).length}</p></div>
+      <div className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">{esProductor ? 'Producciones publicadas' : 'Población asignada'}</p><p className="text-lg font-bold text-green-800">{esProductor ? ofertas.filter(o=>o.estado==='publicada').length : poblacionComprador || 'Sin asignar'}</p></div>
+    </div>}
 
     {!loaded && <p>Cargando tu espacio…</p>}
     {mensaje && <p role="status" className="rounded-xl bg-amber-50 p-3">{mensaje}</p>}
@@ -248,8 +270,10 @@ export default function Connect() {
       {ofertas.length === 0 && <p>Aún no has publicado producciones.</p>}
       {ofertas.map(o=><article key={o.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         {fotos[o.id] && <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="mb-3 h-40 w-full rounded-xl object-cover" />}
+        {fechasFlash[o.id] && <EtiquetaFlash fin={fechasFlash[o.id]} />}
         <h3 className="text-xl font-black text-green-900">{o.producto} {o.variedad}</h3>
         <p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p><p>{o.estado}</p>
+        {flashDisponible && o.estado==='publicada' && <ConfigurarFlash id={o.id} fin={fechasFlash[o.id]} onCambio={()=>void cargar().catch(e=>setMensaje(String(e.message)))} />}
         <div className="mt-2 flex gap-4">
           <button type="button" className="underline" onClick={()=>editar(o)}>Editar</button>
           <button type="button" disabled={busy} className="text-red-700 underline" onClick={()=>void ejecutar('h360_retirar_oferta',{p_id:o.id})}>Retirar</button>
@@ -274,6 +298,7 @@ export default function Connect() {
       <p className="text-sm">Distancias orientativas en línea recta entre centros de zona. Las ofertas sin zona reconocida quedan al final.</p>
       <ComprasConnect modo="comprador" />
       <p className="text-sm">La disponibilidad se actualiza cada 30 segundos mientras esta pantalla está abierta.</p>
+      {!flashDisponible && <p role="status" className="text-sm text-slate-600">Promociones flash pendientes de configuración.</p>}
       <h3 className="font-bold">{visibles.length} ofertas encontradas</h3>
       {visibles.length === 0 && <p>No hay ofertas que coincidan.</p>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -281,6 +306,7 @@ export default function Connect() {
         {fotos[o.id] ? <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="h-44 w-full object-cover" /> :
           <div className="flex h-28 items-center justify-center bg-green-50 text-5xl" aria-label="Sin fotografía">🌱</div>}
         <div className="space-y-2 p-4">
+        {fechasFlash[o.id] && <EtiquetaFlash fin={fechasFlash[o.id]} />}
         <h3 className="text-xl font-black text-green-900">{o.producto} {o.variedad}</h3>
         <p className="text-2xl font-black text-green-700">{Number(o.precio_kg).toLocaleString('es-ES')} €/kg</p>
         <p className="text-sm text-slate-600">📍 {o.municipio}{distanciaOferta(o) !== null ? ' · ≈ '+distanciaOferta(o)+' km' : ''}</p>
@@ -293,5 +319,8 @@ export default function Connect() {
 
   </main>
 }
+
+
+
 
 
