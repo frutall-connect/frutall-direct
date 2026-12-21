@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import CampoPassword from '@/components/CampoPassword'
+import TerminosAcceso from '@/components/TerminosAcceso'
 
 import { supabase } from '@/lib/supabaseClient'
 import { iniciarSesion, registrarCliente } from './registro'
 
 export default function LoginPage() {
 
+  const [aceptaAcceso, setAceptaAcceso] = useState(false)
   const [tipoEspacio, setTipoEspacio] = useState<'direct' | 'connect' | null>(null)
   const [modoRegistro, setModoRegistro] =
     useState(false)
@@ -53,6 +55,7 @@ export default function LoginPage() {
   }, [])
 
   async function login() {
+    if (!aceptaAcceso) { setErrorAcceso('Acepta los términos de acceso para continuar.'); return }
     if (ocupadoRef.current) return
     ocupadoRef.current = true
     setOcupado(true)
@@ -75,6 +78,7 @@ export default function LoginPage() {
   }
 
   async function register() {
+    if (!aceptaAcceso) { setErrorAcceso('Acepta los términos de acceso para continuar.'); return }
     if (ocupadoRef.current) return
     if (!tipoEspacio) {
       setErrorAcceso('Selecciona Direct o Connect para solicitar el acceso.')
@@ -390,6 +394,8 @@ export default function LoginPage() {
 
           <CampoPassword value={password} onChange={setPassword} autoComplete={modoRegistro ? 'new-password' : 'current-password'} />
 
+          <TerminosAcceso aceptado={aceptaAcceso} alCambiar={setAceptaAcceso} />
+
           {!modoRegistro ? (
 
             <button
@@ -475,3 +481,4 @@ export default function LoginPage() {
   )
 
 }
+
