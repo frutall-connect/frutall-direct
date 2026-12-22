@@ -108,6 +108,7 @@ function ProductosContenido() {
 
   const categoriaActual =
   searchParams.get('categoria')
+  const verTodos = searchParams.get('todos') === '1'
 
 const busquedaUrl =
   searchParams.get('q') || ''
@@ -455,7 +456,7 @@ const busquedaUrl =
       || a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
   }), [productosFiltrados])
 
-  const mostrarInicioCompacto = !busqueda.trim() && !categoriaActual && !mostrarSoloFavoritos
+  const mostrarInicioCompacto = !busqueda.trim() && !categoriaActual && !mostrarSoloFavoritos && !verTodos
 
   const productosOfertasDia = useMemo(
     () => mostrarInicioCompacto
@@ -654,7 +655,7 @@ const busquedaUrl =
           >
 
             <Link
-              href="/productos"
+              href="/productos?todos=1"
               onClick={() => { setMostrarSoloFavoritos(false); setBusqueda('') }}
               aria-current={!categoriaActual && !busqueda.trim() ? 'page' : undefined}
               className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap inline-flex items-center ${!categoriaActual && !busqueda.trim() ? 'bg-green-700 text-white' : 'bg-white text-gray-800'}`}
@@ -713,13 +714,18 @@ const busquedaUrl =
           {!cargando && !errorCatalogo && productosVisibles.length === 0 && (
             <p className="rounded-2xl bg-gray-50 p-5 text-center text-gray-600">
               {productos.length === 0
-                ? 'Todavía no hay productos visibles en el catálogo.'
+                ? 'El catálogo no tiene productos disponibles para mostrar.'
                 : mostrarInicioCompacto
                   ? 'Ahora no hay ofertas del día ni productos de temporada. Busca un producto o elige una categoría.'
                 : mostrarSoloFavoritos
                   ? 'No tienes productos favoritos que coincidan con esta búsqueda.'
                 : 'No encontramos productos con esa búsqueda o categoría.'}
             </p>
+          )}
+          {!cargando && !errorCatalogo && mostrarInicioCompacto && productosVisibles.length === 0 && productos.length > 0 && (
+            <Link href="/productos?todos=1" className="block text-center font-bold text-green-700 underline">
+              Consultar todo el catálogo
+            </Link>
           )}
           {!cargando && !errorCatalogo && productosVisibles.length > 0 && <>
           {productosOfertasDia.length > 0 && (
