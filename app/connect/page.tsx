@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabaseClient'
 import ComprasConnect from '@/components/connect/ComprasConnect'
 import AvisosConnect from '@/components/connect/AvisosConnect'
 import PreferenciasPush from '@/components/connect/PreferenciasPush'
+import NavegacionConnect from '@/components/connect/NavegacionConnect'
 import BusquedaVoz from '@/components/connect/BusquedaVoz'
 import { ConfigurarFlash, EtiquetaFlash } from '@/components/connect/OfertaFlash'
 import { zonas, zonaDe, distancia } from '@/lib/connectGeografia'
@@ -14,7 +15,21 @@ import ReferenciaMercado, { GestionReferencias } from '@/components/connect/Refe
 
 type Productor = { usuario_id: string; nombre: string; estado: string }
 type Oferta = { foto_path?: string | null; id: string; producto: string; variedad: string; municipio: string; cantidad_kg: number; precio_kg: number; estado: string; productor_id: string }
+function coincideCategoria(o:Oferta,filtro:string,fechas:Record<string,string>,ahora:number) {
+  if(filtro==='todas') return true
+  if(filtro==='flash') return !!fechas[o.id] && Date.parse(fechas[o.id])>ahora
+  const p=o.producto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  const grupos:Record<string,string[]>={
+    frutas:['naranja','mandarina','manzana','pera','uva','melon','sandia','aguacate','limon','fresa','melocoton','nectarina','ciruela','cereza','platano','kiwi','granada','higo','caqui','albaricoque'],
+    verduras:['tomate','pimiento','cebolla','ajo','lechuga','calabacin','berenjena','zanahoria','pepino','judia','brocoli','col','espinaca','esparrago','puerro','alcachofa'],
+    'tubérculos':['patata','boniato','batata','yuca','nabo']
+  }
+  const grupo=Object.keys(grupos).find(g=>grupos[g].some(x=>p.includes(x))) || 'otros'
+  return grupo===filtro
+}
 export default function Connect() {
+  const [seccion, setSeccion] = useState('inicio')
+  const [filtro, setFiltro] = useState('todas')
   const [rol, setRol] = useState('')
   const [productor, setProductor] = useState<Productor | null>(null)
   const [almacenConnect, setAlmacenConnect] = useState<Productor | null>(null)
@@ -178,8 +193,9 @@ export default function Connect() {
       <h1 className="mt-2 text-3xl font-black sm:text-4xl">{esProductor ? 'Mis producciones' : esComprador ? 'Mercado de origen' : esAdmin ? 'Gestión de Connect' : 'Producciones en origen'}</h1>
       <p className="mt-2 text-green-50">{esProductor ? 'Publica tus cosechas y gestiona las solicitudes.' : esComprador ? 'Encuentra producciones próximas y solicita mercancía.' : 'Gestión profesional de producciones y compradores.'}</p>
     </header>
-    {loaded && (esProductor || esComprador) && <><AvisosConnect /><PreferenciasPush /></>}
-    {loaded && (esProductor || esComprador) && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    {loaded && (esProductor || esComprador) && <NavegacionConnect productor={esProductor} seccion={seccion} cambiar={setSeccion} />}
+    {loaded && (esProductor || esComprador) && <div hidden={seccion!=='avisos'}><AvisosConnect /><div className="mt-3"><PreferenciasPush /></div></div>}
+    {loaded && (esProductor || esComprador) && seccion==='inicio' && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <div className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">{esProductor ? 'Mis ofertas' : 'Ofertas disponibles'}</p><p className="text-3xl font-black text-green-800">{esProductor ? ofertas.length : visibles.length}</p></div>
       <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4"><p className="text-sm text-orange-800">Flash vigentes</p><p className="text-3xl font-black text-orange-800">{ofertas.filter(o=>fechasFlash[o.id] && Date.parse(fechasFlash[o.id])>ahora).length}</p></div>
       <div className="rounded-2xl border bg-white p-4 shadow-sm"><p className="text-sm text-slate-600">{esProductor ? 'Producciones publicadas' : 'Población asignada'}</p><p className="text-lg font-bold text-green-800">{esProductor ? ofertas.filter(o=>o.estado==='publicada').length : poblacionComprador || 'Sin asignar'}</p></div>
@@ -234,6 +250,7 @@ export default function Connect() {
       {ofertas.map(o=><article key={o.id} className="rounded-xl border p-3"><strong>{o.producto} {o.variedad}</strong><p>{o.municipio} · {o.cantidad_kg} kg · {o.precio_kg} €/kg</p></article>)}
     </section>}
     {esProductor && <section className="space-y-4">
+      <div hidden={seccion!=='publicar'}>
       <h2 className="text-2xl font-bold">Mi espacio de productor</h2>
       <p>{productor?.nombre} · Aprobado</p>
     <form className="space-y-3 rounded-2xl bg-slate-50 p-4" onSubmit={e => {
@@ -268,7 +285,9 @@ export default function Connect() {
       {editId && <button type="button" className="ml-3 underline" onClick={() => { setEditId(null); setFoto(null); setZonaOrigen(''); setSugeridas([]); setProducto(''); setVariedad(''); setMunicipio(''); setKg(''); setPrecio('') }}>Cancelar</button>}
     </form>
 
-      <ComprasConnect modo="productor" />
+      </div>
+      <div hidden={seccion!=='solicitudes'}><ComprasConnect modo="productor" /></div>
+      <div hidden={seccion!=='ofertas'}>
       <h3 className="text-xl font-bold">Mis producciones</h3>
       {ofertas.length === 0 && <p>Aún no has publicado producciones.</p>}
       {ofertas.map(o=><article key={o.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -282,8 +301,10 @@ export default function Connect() {
           <button type="button" disabled={busy} className="text-red-700 underline" onClick={()=>void ejecutar('h360_retirar_oferta',{p_id:o.id})}>Retirar</button>
         </div>
       </article>)}
+      </div>
     </section>}
     {esComprador && <section className="space-y-4">
+      <div hidden={seccion!=='mercado'}>
       <h2 className="text-2xl font-bold">Buscar producciones</h2>
       <p>{almacenConnect?.nombre} · Almacén comprador aprobado</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -299,13 +320,15 @@ export default function Connect() {
         </select>
       </label> : <p className="text-sm">Tu población aún no está asociada a una zona. Administración puede revisarla.</p>}
       <p className="text-sm">Distancias orientativas en línea recta entre centros de zona. Las ofertas sin zona reconocida quedan al final.</p>
-      <ComprasConnect modo="comprador" />
+      <div className="flex flex-wrap gap-2">
+        {['todas','flash','frutas','verduras','tubérculos','otros'].map(f=><button type="button" key={f} aria-pressed={filtro===f} onClick={()=>setFiltro(f)} className={'rounded-full border px-4 py-2 font-semibold '+(filtro===f?'bg-green-700 text-white':'bg-white text-green-900')}><span aria-hidden="true">{({todas:'▦',flash:'⚡',frutas:'🍎',verduras:'🥬','tubérculos':'🥔',otros:'📦'} as Record<string,string>)[f]}</span> {f}</button>)}
+      </div>
       <p className="text-sm">La disponibilidad se actualiza cada 30 segundos mientras esta pantalla está abierta.</p>
       {!flashDisponible && <p role="status" className="text-sm text-slate-600">Promociones flash pendientes de configuración.</p>}
-      <h3 className="font-bold">{visibles.length} ofertas encontradas</h3>
-      {visibles.length === 0 && <p>No hay ofertas que coincidan.</p>}
+      <h3 className="font-bold">{visibles.filter(o=>coincideCategoria(o,filtro,fechasFlash,ahora)).length} ofertas encontradas</h3>
+      {visibles.filter(o=>coincideCategoria(o,filtro,fechasFlash,ahora)).length === 0 && <p>No hay ofertas que coincidan.</p>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {visibles.map(o=><article key={o.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {visibles.filter(o=>coincideCategoria(o,filtro,fechasFlash,ahora)).map(o=><article key={o.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {fotos[o.id] ? <img src={fotos[o.id]} alt={'Producción de '+o.producto} className="h-44 w-full object-cover" /> :
           <div className="flex h-28 items-center justify-center bg-green-50 text-5xl" aria-label="Sin fotografía">🌱</div>}
         <div className="space-y-2 p-4">
@@ -318,10 +341,13 @@ export default function Connect() {
         </div>
       </article>)}
       </div>
+      </div>
+      <div hidden={seccion!=='solicitudes'}><ComprasConnect modo="comprador" /></div>
     </section>}
 
   </main>
 }
+
 
 
 
