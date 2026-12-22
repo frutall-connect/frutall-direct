@@ -21,6 +21,7 @@ import { verificarAccesoCatalogo } from '@/lib/catalogAccess'
 import { useCartStore } from '@/store/cartStore'
 
 import ProductHorizontalCard from '@/components/productos/ProductHorizontalCard'
+import DiagnosticoCatalogo from '@/components/productos/DiagnosticoCatalogo'
 
 function sePuedeComprar(producto: any) {
   return producto.disponible === true
@@ -713,6 +714,7 @@ const busquedaUrl =
               >
                 Reintentar
               </button>
+              <div className="mt-3"><DiagnosticoCatalogo /></div>
             </div>
           )}
           {!cargando && !errorCatalogo && productosVisibles.length === 0 && (
