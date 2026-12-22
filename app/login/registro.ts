@@ -54,30 +54,20 @@ async function prepararPerfil(): Promise<'listo' | 'incompleto' | 'pendiente'> {
   throw new Error('No se pudo confirmar la creación del perfil')
 }
 
-async function comprobarAutorizacion(rol: string, metadata: Record<string, unknown>): Promise<'listo' | 'pendiente'> {
-  if (['admin','superadmin'].includes(rol.trim().toLowerCase())) return 'listo'
-  const { data: almacen, error: errorAlmacen } = await supabase.rpc('h360_mi_almacen')
-  if (errorAlmacen) throw errorAlmacen
-  const { data: productor, error: errorProductor } = await supabase.rpc('h360_mi_productor')
-  if (errorProductor) throw errorProductor
-  const estado = (perfil: unknown) => perfil && typeof perfil === 'object' && 'estado' in perfil ? perfil.estado : null
-  const estadoAlmacen = estado(almacen)
-  const estadoProductor = estado(productor)
-  if (estadoAlmacen === 'aprobado' && (!productor || estadoProductor === 'suspendido')) return 'listo'
-  if (estadoProductor === 'aprobado' && (!almacen || estadoAlmacen === 'suspendido')) return 'listo'
-  if (almacen && productor) return 'pendiente'
-  if (almacen || productor) return 'pendiente'
-  const espacio = metadata.espacio_solicitado
-  if (espacio === 'connect' || espacio === 'connect_almacen') {
-    const datos = datosDelRegistro(metadata)
-    if (!datos) return 'pendiente'
-    const { error } = await supabase.rpc(espacio === 'connect_almacen' ? 'h360_almacen_solicitar' : 'h360_productor_solicitar', { p_nombre: datos.empresa })
-    if (error) throw error
-    return 'pendiente'
-  }
-  const { data, error } = await supabase.rpc('frutall_mis_modalidades')
-  if (error) throw error
-  return data && typeof data === 'object' && 'autorizado' in data && data.autorizado === true ? 'listo' : 'pendiente'
+async function comprobarAutorizacion(rol: string, _metadata: Record<string, unknown>): Promise<'listo' | 'pendiente'> {
+  if (rol.trim().toLowerCase() !== 'cliente') return 'listo'
+  const [direct, productor, almacen] = await Promise.all([
+    supabase.rpc('frutall_mis_modalidades'),
+    supabase.rpc('h360_mi_productor'),
+    supabase.rpc('h360_mi_almacen')
+  ])
+  if (direct.error) throw direct.error
+  if (productor.error) throw productor.error
+  if (almacen.error) throw almacen.error
+  const aprobado = (x: unknown) => !!x && typeof x === 'object' && 'estado' in x && x.estado === 'aprobado'
+  const d = !!direct.data && typeof direct.data === 'object' && 'autorizado' in direct.data && direct.data.autorizado === true
+  const total = Number(d) + Number(aprobado(productor.data)) + Number(aprobado(almacen.data))
+  return total === 1 ? 'listo' : 'pendiente'
 }
 
 async function cerrarSesionPendiente(resultado: 'listo' | 'incompleto' | 'pendiente') {
@@ -91,7 +81,7 @@ export async function registrarCliente(
   datos: DatosComerciales,
   redirectTo: string,
   aceptacionPrueba: { condiciones: boolean; avisoPrivacidadLeido: boolean },
-  espacio: 'direct' | 'connect' | 'connect_almacen' = 'direct'
+  espacio: 'direct' | 'connect' = 'direct'
 ) {
   if (!aceptacionPrueba.condiciones || !aceptacionPrueba.avisoPrivacidadLeido) return 'documentos_no_aceptados'
   const comerciales = datosDelRegistro({ datos_comerciales: datos })
