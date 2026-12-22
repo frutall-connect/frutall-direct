@@ -128,16 +128,19 @@ const busquedaUrl =
 }, [busquedaUrl])
 
   useEffect(() => {
+    let activo = true
+    let temporizador: ReturnType<typeof setTimeout> | undefined
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      const conSesion = Boolean(session?.user)
-      setUsuarioAutenticado(conSesion)
-      if (!conSesion) setProductos(actual => actual.map(producto => ({
-        ...producto, precio: null, precio_oferta: null, precio_referencia_oferta: null, precio_tipo: null
-      })))
-      void cargarProductos()
+      if (!activo) return
+      setUsuarioAutenticado(Boolean(session?.user))
+      if (!session) setProductos([])
+      if (temporizador) clearTimeout(temporizador)
+      // Las consultas se ejecutan después de que Supabase termine el evento de sesión.
+      temporizador = setTimeout(() => { if (activo) void cargarProductos() }, 0)
     })
-    return () => subscription.unsubscribe()
+    return () => { activo = false; if (temporizador) clearTimeout(temporizador); subscription.unsubscribe() }
   }, [])
+
 
   useEffect(() => {
     let vigente = true
@@ -295,8 +298,9 @@ const busquedaUrl =
         return
       }
 
-      if (!data) {
+      if (!data || data.length === 0) {
         setProductos([])
+        setErrorCatalogo('Supabase no devolvió productos para esta sesión. Reintenta o consulta con administración.')
         return
       }
       // Supabase's query-string parser cannot infer the two public/authenticated
