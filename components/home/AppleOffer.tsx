@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { verificarAccesoCatalogo } from '@/lib/catalogAccess'
 import { useCartStore } from '@/store/cartStore'
+import { avisar } from '@/lib/avisosApp'
 import ProductImage from '@/components/productos/ProductImage'
 
 type OfertaVisible = {
@@ -191,7 +192,20 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
   }
 
   function agregar(oferta: OfertaVisible) {
-    if (!autenticado || oferta.precio_actual === null) return
+    if (!autenticado || oferta.precio_actual === null) {
+      avisar('Inicia sesión con una cuenta autorizada para comprar.', 'error')
+      return
+    }
+    const producto = oferta.producto
+    const stock = Number(producto.stock)
+    const enCarrito = useCartStore.getState().items
+      .filter(item => item.id === producto.id)
+      .reduce((total, item) => total + item.cantidad, 0)
+    if (producto.disponible !== true || !producto.unidad || !Number.isFinite(stock)
+      || stock < enCarrito + 1 || !Number.isFinite(oferta.precio_actual) || oferta.precio_actual <= 0) {
+      avisar('No quedan unidades disponibles para añadir al carrito.', 'error')
+      return
+    }
     addItem({
       id: oferta.producto.id,
       nombre: oferta.producto.nombre,
@@ -204,6 +218,7 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
       stock: oferta.producto.stock,
       unidad: oferta.producto.unidad
     })
+    avisar(`${producto.nombre} añadido al carrito.`, 'exito')
   }
 
   const tarjeta = (oferta: OfertaVisible) => {
