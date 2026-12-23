@@ -193,7 +193,7 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
 
   function agregar(oferta: OfertaVisible) {
     if (!autenticado || oferta.precio_actual === null) {
-      avisar('Inicia sesión con una cuenta autorizada para comprar.', 'error')
+      avisar('Inicia sesiÃ³n con una cuenta autorizada para comprar.', 'error')
       return
     }
     const producto = oferta.producto
@@ -203,7 +203,7 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
       .reduce((total, item) => total + item.cantidad, 0)
     if (producto.disponible !== true || !producto.unidad || !Number.isFinite(stock)
       || stock < enCarrito + 1 || !Number.isFinite(oferta.precio_actual) || oferta.precio_actual <= 0) {
-      avisar('No quedan unidades disponibles para añadir al carrito.', 'error')
+      avisar('No quedan unidades disponibles para aÃ±adir al carrito.', 'error')
       return
     }
     addItem({
@@ -218,7 +218,7 @@ export default function AppleOffer({ modo = 'carrusel' }: Props) {
       stock: oferta.producto.stock,
       unidad: oferta.producto.unidad
     })
-    avisar(`${producto.nombre} añadido al carrito.`, 'exito')
+    avisar(`${producto.nombre} aÃ±adido al carrito.`, 'exito')
   }
 
   const tarjeta = (oferta: OfertaVisible) => {
