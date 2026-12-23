@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmar } from '@/lib/avisosApp'
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import Link from 'next/link'
@@ -74,7 +76,7 @@ export default function UbicacionesAlmacenPage() {
       setError(`No se puede borrar ${item.tipo} · ${item.codigo}: hay ${item.productos_asignados} producto(s) asignado(s). Reasígnalos primero desde Productos.`)
       return
     }
-    if (!window.confirm(`¿Eliminar ${item.tipo} · ${item.codigo}?`)) return
+    if (!await confirmar(`¿Eliminar ${item.tipo} · ${item.codigo}?`)) return
     setEliminando(item.id); setError(''); setMensaje('')
     const { data, error: errorRPC } = await supabase.rpc('frutall_admin_ubicacion_eliminar', { p_id: item.id })
     setEliminando(null)

@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert, confirmar } from '@/lib/avisosApp'
+
 import { useEffect, useMemo, useState } from 'react'
 
 import MobileLayout from '@/components/layout/MobileLayout'
@@ -153,7 +155,7 @@ const [previewImagen, setPreviewImagen] =
   }
 
   async function cargarCatalogoMaestro() {
-    if (!window.confirm('Se mostrarán en la tienda todas las bases y variedades del catálogo. Los artículos quedarán sin precio, sin stock y bloqueados para compra. ¿Continuar?')) return
+    if (!await confirmar('Se mostrarán en la tienda todas las bases y variedades del catálogo. Los artículos quedarán sin precio, sin stock y bloqueados para compra. ¿Continuar?')) return
 
     setCargandoCatalogo(true)
     const { data, error } = await supabase.rpc('frutall_admin_cargar_catalogo_visible')

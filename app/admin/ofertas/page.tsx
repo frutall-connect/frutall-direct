@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert, confirmar } from '@/lib/avisosApp'
+
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import AdminGuard from '@/components/auth/AdminGuard'
@@ -94,7 +96,7 @@ export default function AdminOfertasPage() {
   }
 
   async function borrarOferta(id: string) {
-    if (!window.confirm('¿Eliminar este registro de oferta?')) return
+    if (!await confirmar('¿Eliminar este registro de oferta?')) return
     const { error } = await supabase.from('ofertas_home').delete().eq('id', id)
     if (error) return alert(error.message)
     await cargarDatos()

@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert, avisarAlLlegar } from '@/lib/avisosApp'
+
 import { useEffect, useState } from 'react'
 
 import MobileLayout from '@/components/layout/MobileLayout'
@@ -176,9 +178,7 @@ const nuevosItems =
 
 setItems(nuevosItems)
 
-alert(
-  'Pedido cargado en carrito'
-)
+avisarAlLlegar('Pedido cargado en carrito', 'exito')
 
 window.location.href =
   '/carrito'

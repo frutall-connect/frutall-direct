@@ -1,7 +1,8 @@
 'use client'
 
+import { avisar as alert, avisarAlLlegar } from '@/lib/avisosApp'
+
 import { useState } from 'react'
-import CampoPassword from '@/components/CampoPassword'
 
 import { supabase } from '@/lib/supabaseClient'
 
@@ -25,7 +26,7 @@ export default function ResetPasswordPage() {
       return
     }
 
-    alert('Contraseña actualizada')
+    avisarAlLlegar('Contraseña actualizada', 'exito')
 
     window.location.href = '/login'
 
@@ -41,7 +42,13 @@ export default function ResetPasswordPage() {
           Nueva contraseña
         </h1>
 
-        <CampoPassword value={password} onChange={setPassword} placeholder="Nueva contraseña" autoComplete="new-password" />
+        <input
+          type="password"
+          placeholder="Nueva contraseña"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="w-full p-4 rounded-2xl bg-gray-100 mb-4"
+        />
 
         <button
           onClick={actualizarPassword}

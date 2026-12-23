@@ -1,4 +1,5 @@
 'use client'
+import { confirmar } from '@/lib/avisosApp'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 
@@ -35,7 +36,7 @@ export function ConfigurarFlash({id,fin,onCambio}:{id:string;fin?:string;onCambi
    <label className="block">Fecha y hora de fin<input type="datetime-local" value={fecha} onChange={e=>setFecha(e.target.value)} className="mt-1 block w-full rounded-lg border p-2"/></label>
    <p className="text-sm">Se aplican el precio y los kilos de la producción. Máximo 30 días.</p>
    <button type="button" disabled={busy||!fecha} className="mt-2 rounded-lg bg-orange-700 px-3 py-2 text-white disabled:opacity-50" onClick={()=>void guardar(fecha)}>Guardar vigencia</button>
-   {fin&&<button type="button" disabled={busy} className="ml-3 underline" onClick={()=>{if(window.confirm('¿Convertir esta oferta en ordinaria, sin caducidad flash?')) void guardar(null)}}>Quitar flash</button>}
+   {fin&&<button type="button" disabled={busy} className="ml-3 underline" onClick={async ()=>{if(await confirmar('¿Convertir esta oferta en ordinaria, sin caducidad flash?')) void guardar(null)}}>Quitar flash</button>}
   </div>}
   {mensaje&&<p role="status">{mensaje}</p>}
  </div>

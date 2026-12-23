@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert, avisarAlLlegar } from '@/lib/avisosApp'
+
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
@@ -273,9 +275,9 @@ export default function CarritoPage() {
       })
       if (!response.ok) {
         console.error('No se pudo notificar el pedido', response.status)
-        alert('Pedido registrado, pero no se pudo enviar la notificación. Contacta con Hortofrut360.')
+        avisarAlLlegar('Pedido registrado, pero no se pudo enviar la notificación. Contacta con Hortofrut360.', 'error')
       } else {
-        alert('Pedido realizado')
+        avisarAlLlegar('Pedido realizado', 'exito')
       }
       sessionStorage.removeItem('frutall-solicitud-pedido')
       clearCart()

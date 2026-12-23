@@ -1,4 +1,5 @@
 'use client'
+import { confirmar } from '@/lib/avisosApp'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import ChatConnect from './ChatConnect'
@@ -28,7 +29,7 @@ export default function ComprasConnect({modo,ofertaId,producto,disponible=0,prec
   return ()=>{window.clearInterval(timer);window.removeEventListener(canal,actualizar);window.removeEventListener('focus',actualizar);document.removeEventListener('visibilitychange',actualizar)}
  },[modo])
   async function cancelar(id:string){
-  if(!window.confirm('¿Cancelar esta solicitud pendiente?')) return
+  if(!await confirmar('¿Cancelar esta solicitud pendiente?')) return
   setOcupado(true);setMensaje('')
   try {
    const {error}=await supabase.rpc('h360_cancelar_compra',{p_id:id})

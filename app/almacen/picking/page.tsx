@@ -1,5 +1,7 @@
 'use client'
 
+import { solicitarTexto } from '@/lib/avisosApp'
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, MapPin, Package, Printer, RefreshCw, Warehouse } from 'lucide-react'
@@ -242,7 +244,7 @@ export default function PickingPage() {
   }
 
   async function cerrarIncidencia(incidencia: Incidencia) {
-    const resolucion = window.prompt('Describe la resolución aplicada (por ejemplo, sustituto preparado y ajuste pendiente de facturación):')
+    const resolucion = await solicitarTexto('Describe la resolución aplicada (por ejemplo, sustituto preparado y ajuste pendiente de facturación):')
     if (!resolucion?.trim()) return
     const { error } = await supabase.rpc('frutall_cerrar_incidencia_preparacion', {
       p_incidencia_id: incidencia.id,

@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert, avisarAlLlegar } from '@/lib/avisosApp'
+
 import { useEffect, useState }
   from 'react'
 
@@ -62,7 +64,7 @@ export default function AdminGuard({
 
       if (error) {
         console.error('No se pudo verificar el rol del usuario', error)
-        alert('No se pudo comprobar tu rol. Revisa la función de permisos en Supabase.')
+        avisarAlLlegar('No se pudo comprobar tu rol. Revisa la función de permisos en Supabase.', 'error')
         window.location.href = '/'
         return
       }
@@ -77,9 +79,7 @@ export default function AdminGuard({
 
       } else {
 
-        alert(
-          'No tienes permisos'
-        )
+        avisarAlLlegar('No tienes permisos', 'error')
 
         window.location.href =
           '/'

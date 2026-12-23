@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert, confirmar } from '@/lib/avisosApp'
+
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import AdminGuard from '@/components/auth/AdminGuard'
@@ -128,7 +130,7 @@ export default function AdminHomePage() {
   }
 
   async function eliminar(id:string) {
-    if (!confirm('¿Eliminar campaña?')) return
+    if (!await confirmar('¿Eliminar campaña?')) return
     await supabase.from('campanas_home').delete().eq('id',id)
     if (editar?.id === id) setEditar(null)
     cargarCampanas()

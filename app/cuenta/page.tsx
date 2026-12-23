@@ -1,5 +1,7 @@
 'use client'
 
+import { confirmar } from '@/lib/avisosApp'
+
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 
@@ -229,7 +231,7 @@ export default function CuentaPage() {
   }
 
   async function eliminarDireccion(id: string) {
-    if (!window.confirm('¿Quieres quitar esta dirección de entrega? Los pedidos anteriores conservarán la dirección que tenían.')) return
+    if (!await confirmar('¿Quieres quitar esta dirección de entrega? Los pedidos anteriores conservarán la dirección que tenían.')) return
     setErrorDireccion(''); setExitoDireccion('')
     const { error } = await supabase.rpc('frutall_cuenta_direccion_eliminar', { p_id: id })
     if (error) { setErrorDireccion('No se pudo quitar la dirección. Actualiza la página e inténtalo de nuevo.'); return }

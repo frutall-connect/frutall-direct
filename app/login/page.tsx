@@ -1,20 +1,15 @@
 'use client'
 
+import { avisar as alert } from '@/lib/avisosApp'
+
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import CampoPassword from '@/components/CampoPassword'
-import { resolverDestino } from '@/lib/resolverDestino'
-import { registrarAccesoSeguridad } from '@/lib/registrarAccesoSeguridad'
-import AvisoSeguridadAcceso from '@/components/AvisoSeguridadAcceso'
-import TerminosAcceso from '@/components/TerminosAcceso'
 
 import { supabase } from '@/lib/supabaseClient'
 import { iniciarSesion, registrarCliente } from './registro'
 
 export default function LoginPage() {
 
-  const [aceptaAcceso, setAceptaAcceso] = useState(false)
-  const [tipoEspacio, setTipoEspacio] = useState<'direct' | 'connect' | null>(null)
   const [modoRegistro, setModoRegistro] =
     useState(false)
 
@@ -53,12 +48,11 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('estado') === 'pendiente') {
-      setRegistroEnviado('pendiente')
+      setMensaje('Tu cuenta está pendiente de revisión. Un administrador comprobará los datos de empresa y autorizará el acceso; hasta entonces no se muestra el catálogo.')
     }
   }, [])
 
   async function login() {
-    if (!aceptaAcceso) { setErrorAcceso('Acepta los términos de acceso para continuar.'); return }
     if (ocupadoRef.current) return
     ocupadoRef.current = true
     setOcupado(true)
@@ -66,11 +60,10 @@ export default function LoginPage() {
     setErrorAcceso('')
     try {
       const resultado = await iniciarSesion(email, password)
-      if (resultado !== 'pendiente') { const registrado = await registrarAccesoSeguridad(); if (!registrado) console.warn('No se pudo registrar el acceso de seguridad') }
       if (resultado === 'pendiente') {
-        setRegistroEnviado('pendiente')
+        setMensaje('Tu cuenta está pendiente de revisión. Un administrador comprobará los datos de empresa y autorizará el acceso; hasta entonces no se muestra el catálogo.')
       } else {
-        window.location.href = resultado === 'incompleto' ? '/cuenta' : (await resolverDestino()).inicio
+        window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
       }
     } catch {
       console.error('Error al iniciar sesión o preparar el perfil')
@@ -82,12 +75,7 @@ export default function LoginPage() {
   }
 
   async function register() {
-    if (!aceptaAcceso) { setErrorAcceso('Acepta los términos de acceso para continuar.'); return }
     if (ocupadoRef.current) return
-    if (!tipoEspacio) {
-      setErrorAcceso('Selecciona Direct o Connect para solicitar el acceso.')
-      return
-    }
     if (!aceptaCondicionesPrueba || !confirmaPrivacidadPrueba) {
       setErrorAcceso('Para continuar en esta demostración, revisa y marca las dos casillas de documentación de prueba.')
       return
@@ -102,8 +90,7 @@ export default function LoginPage() {
         password,
         { empresa, contacto, telefono, direccion, poblacion, cif },
         `${window.location.origin}/auth/confirmar`,
-        { condiciones: aceptaCondicionesPrueba, avisoPrivacidadLeido: confirmaPrivacidadPrueba },
-        tipoEspacio
+        { condiciones: aceptaCondicionesPrueba, avisoPrivacidadLeido: confirmaPrivacidadPrueba }
       )
       if (resultado === 'incompleto_registro') {
         setErrorAcceso('Completa los seis datos comerciales obligatorios.')
@@ -114,7 +101,7 @@ export default function LoginPage() {
       } else if (resultado === 'pendiente') {
         setRegistroEnviado('pendiente')
       } else {
-        window.location.href = resultado === 'incompleto' ? '/cuenta' : (await resolverDestino()).inicio
+        window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
       }
     } catch (error) {
       const fallo = error as { code?: string; message?: string }
@@ -177,8 +164,8 @@ export default function LoginPage() {
           </h1>
           <p role="status" className="mt-5 text-lg leading-relaxed text-slate-700">
             {registroEnviado === 'confirmar-correo'
-              ? 'Hemos recibido tus datos. Revisa tu correo y confirma la cuenta. Después, un administrador comprobará los datos de empresa y autorizará el acceso al espacio solicitado.'
-              : 'Hemos recibido tus datos. Un administrador comprobará la empresa y autorizará el acceso al espacio solicitado. Hasta entonces no podrás ver los productos, precios ni ofertas.'}
+              ? 'Hemos recibido tus datos. Revisa tu correo y confirma la cuenta. Después, un administrador comprobará los datos de empresa y autorizará el acceso al catálogo.'
+              : 'Hemos recibido tus datos. Un administrador comprobará la empresa y autorizará el acceso al catálogo. Hasta entonces no podrás ver los productos, precios ni ofertas.'}
           </p>
           <p className="mt-4 text-sm text-slate-500">No hace falta volver a enviar el formulario.</p>
           <Link href="/documentos-prueba" className="mt-5 inline-block font-bold text-emerald-800 underline">Consultar documentos de demostración</Link>
@@ -243,14 +230,6 @@ export default function LoginPage() {
             </p>
           )}
 
-          {modoRegistro && <fieldset className="space-y-2">
-            <legend className="mb-2 font-bold text-slate-800">¿Qué espacio deseas utilizar?</legend>
-            {(['direct','connect'] as const).map(tipo => <button key={tipo} type="button" onClick={() => setTipoEspacio(tipo)}
-              aria-pressed={tipoEspacio === tipo} className={`w-full rounded-xl border p-3 text-left ${tipoEspacio === tipo ? 'border-green-700 bg-green-50' : 'border-slate-200'}`}>
-              <strong>{tipo === 'direct' ? 'Direct' : 'Connect'}</strong>
-              <span className="block text-sm text-slate-600">{tipo === 'direct' ? 'Compras de minoristas y gestión de almacenes' : 'Producciones de agricultores para almacenes'}</span>
-            </button>)}
-          </fieldset>}
           {modoRegistro && (
 
             <>
@@ -396,10 +375,20 @@ export default function LoginPage() {
             "
           />
 
-          <CampoPassword value={password} onChange={setPassword} autoComplete={modoRegistro ? 'new-password' : 'current-password'} />
-
-          <AvisoSeguridadAcceso />
-          <TerminosAcceso aceptado={aceptaAcceso} alCambiar={setAceptaAcceso} />
+          <input
+            type="password"
+            placeholder="Contraseña"
+            value={password}
+            onChange={(e) =>
+              setPassword(e.target.value)
+            }
+            className="
+              w-full
+              p-4
+              rounded-2xl
+              bg-gray-100
+            "
+          />
 
           {!modoRegistro ? (
 
@@ -486,6 +475,3 @@ export default function LoginPage() {
   )
 
 }
-
-
-

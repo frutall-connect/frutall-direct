@@ -1,3 +1,4 @@
+import { avisar as alert } from '@/lib/avisosApp'
 import { supabase } from '@/lib/supabaseClient'
 
 export async function generarAlbaran(pedido: { id: string }) {

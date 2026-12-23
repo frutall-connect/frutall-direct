@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert } from '@/lib/avisosApp'
+
 import { useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 

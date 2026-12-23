@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert, confirmar } from '@/lib/avisosApp'
+
 import { useEffect, useState } from 'react'
 
 import Link from 'next/link'
@@ -134,7 +136,7 @@ export default function PedidosPage() {
     const confirmacion = aceptar
       ? '¿Aceptas esta propuesta para que el almacén continúe la preparación? El importe final deberá confirmarse por separado.'
       : '¿Rechazas esta propuesta? El almacén tendrá que contactar contigo o presentar otra opción.'
-    if (!window.confirm(confirmacion)) return
+    if (!await confirmar(confirmacion)) return
     setRespondiendoIncidencia(incidenciaId)
     const { error } = await supabase.rpc('frutall_responder_incidencia_preparacion', {
       p_incidencia_id: incidenciaId,

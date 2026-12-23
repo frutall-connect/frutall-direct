@@ -1,5 +1,6 @@
 import './globals.css'
 
+import AvisosApp from '@/components/feedback/AvisosApp'
 import AppChrome from '@/components/layout/AppChrome'
 
 export const metadata = {
@@ -42,6 +43,7 @@ export default function RootLayout({
 
       <body className="bg-white">
 
+        <AvisosApp />
         <AppChrome>{children}</AppChrome>
 
       </body>

@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert } from '@/lib/avisosApp'
+
 import { useState } from 'react'
 import Link from 'next/link'
 

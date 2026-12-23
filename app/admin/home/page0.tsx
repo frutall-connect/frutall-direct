@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert, confirmar } from '@/lib/avisosApp'
+
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import AdminGuard from '@/components/auth/AdminGuard'
@@ -134,7 +136,7 @@ async function desactivarCampana(id: string) {
 async function eliminarCampana(id: string) {
 
   if (
-    !confirm(
+    !await confirmar(
       '¿Eliminar campaña?'
     )
   ) return

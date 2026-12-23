@@ -24,3 +24,21 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+
+/* Mensajes integrados en formularios y paneles */
+[role="alert"], [role="status"] {
+  border-radius: 0.875rem;
+}
+p[role="alert"], div[role="alert"] {
+  border: 1px solid #fecaca;
+  background-color: #fff1f2;
+  color: #991b1b;
+  padding: 0.75rem 1rem;
+}
+p[role="status"] {
+  border: 1px solid #bbf7d0;
+  background-color: #f0fdf4;
+  color: #166534;
+  padding: 0.75rem 1rem;
+}

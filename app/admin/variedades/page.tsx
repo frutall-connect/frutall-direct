@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert } from '@/lib/avisosApp'
+
 import { useEffect, useMemo, useState } from 'react'
 
 import AdminGuard from '@/components/auth/AdminGuard'

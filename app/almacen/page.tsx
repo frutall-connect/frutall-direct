@@ -1,5 +1,7 @@
 'use client'
 
+import { avisar as alert } from '@/lib/avisosApp'
+
 import BottomNav
   from '@/components/layout/BottomNav'
 
