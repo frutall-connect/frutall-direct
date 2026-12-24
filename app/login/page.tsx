@@ -8,8 +8,12 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
 import { resolverDestino } from '@/lib/resolverDestino'
 import { iniciarSesion, registrarCliente } from './registro'
+import CampoPassword from '@/components/CampoPassword'
+import TerminosAcceso from '@/components/TerminosAcceso'
 
 export default function LoginPage() {
+
+  const [aceptaAcceso, setAceptaAcceso] = useState(false)
 
   const [modoRegistro, setModoRegistro] =
     useState(false)
@@ -58,6 +62,7 @@ export default function LoginPage() {
 
   async function login() {
     if (ocupadoRef.current) return
+    if (!aceptaAcceso) { setErrorAcceso('Acepta los términos y condiciones para entrar.'); return }
     ocupadoRef.current = true
     setOcupado(true)
     setMensaje('')
@@ -84,6 +89,7 @@ export default function LoginPage() {
 
   async function register() {
     if (ocupadoRef.current) return
+    if (!aceptaAcceso) { setErrorAcceso('Acepta los términos y condiciones para continuar.'); return }
     if (!aceptaCondicionesPrueba || !confirmaPrivacidadPrueba) {
       setErrorAcceso('Para continuar en esta demostración, revisa y marca las dos casillas de documentación de prueba.')
       return
@@ -387,20 +393,8 @@ export default function LoginPage() {
             "
           />
 
-          <input
-            type="password"
-            placeholder="Contraseña"
-            value={password}
-            onChange={(e) =>
-              setPassword(e.target.value)
-            }
-            className="
-              w-full
-              p-4
-              rounded-2xl
-              bg-gray-100
-            "
-          />
+          <CampoPassword value={password} onChange={setPassword} autoComplete={modoRegistro ? 'new-password' : 'current-password'} />
+          <TerminosAcceso aceptado={aceptaAcceso} alCambiar={setAceptaAcceso} />
 
           {!modoRegistro ? (
 
