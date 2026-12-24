@@ -100,12 +100,22 @@ export async function registrarCliente(
   })
   if (error) throw error
   if (!data.session) return 'confirmacion_pendiente'
+  await registrarAceptacionAcceso()
   return cerrarSesionPendiente(await prepararPerfil())
+}
+
+async function registrarAceptacionAcceso() {
+  const { error } = await supabase.rpc('h360_aceptar_terminos')
+  if (error) {
+    await supabase.auth.signOut({ scope: 'local' })
+    throw new Error('No se pudo registrar la aceptación de los términos')
+  }
 }
 
 export async function iniciarSesion(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) throw error
+  await registrarAceptacionAcceso()
   return cerrarSesionPendiente(await prepararPerfil())
 }
 

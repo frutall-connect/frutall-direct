@@ -22,6 +22,8 @@ export default function ConfirmarCuenta() {
         }
         const { confirmarRegistro } = await import('@/app/login/registro')
         const resultado = await confirmarRegistro(accessToken)
+        const { supabase } = await import('@/lib/supabaseClient')
+        await supabase.auth.signOut({ scope: 'local' })
         if (!cancelado) setEstado(resultado)
       } catch {
         if (!cancelado) setEstado('error')
@@ -42,13 +44,13 @@ export default function ConfirmarCuenta() {
         {estado === 'listo' && (
           <div className="mt-6">
             <p role="status">Cuenta confirmada y perfil disponible.</p>
-            <Link href="/inicio" className="block mt-4 font-bold text-green-700">Continuar</Link>
+            <Link href="/login" className="block mt-4 font-bold text-green-700">Iniciar sesión y aceptar los términos</Link>
           </div>
         )}
         {estado === 'incompleto' && (
           <div className="mt-6">
             <p role="status">Cuenta confirmada. Revisa y completa tus datos comerciales.</p>
-            <Link href="/cuenta" className="block mt-4 font-bold text-green-700">Ir a Mi Cuenta</Link>
+            <Link href="/login" className="block mt-4 font-bold text-green-700">Iniciar sesión</Link>
           </div>
         )}
         {estado === 'pendiente' && (
