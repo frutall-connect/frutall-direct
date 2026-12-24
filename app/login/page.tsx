@@ -47,6 +47,9 @@ export default function LoginPage() {
   const ocupadoRef = useRef(false)
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('estado') === 'inactividad') {
+      setMensaje('Tu sesión se ha cerrado por inactividad. Inicia sesión de nuevo para continuar.')
+    }
     if (new URLSearchParams(window.location.search).get('estado') === 'pendiente') {
       setMensaje('Tu cuenta está pendiente de revisión. Un administrador comprobará los datos de empresa y autorizará el acceso; hasta entonces no se muestra el catálogo.')
     }
@@ -63,6 +66,10 @@ export default function LoginPage() {
       if (resultado === 'pendiente') {
         setMensaje('Tu cuenta está pendiente de revisión. Un administrador comprobará los datos de empresa y autorizará el acceso; hasta entonces no se muestra el catálogo.')
       } else {
+        const { data: sesion } = await supabase.auth.getSession()
+        if (sesion.session?.user.id) {
+          try { localStorage.setItem('h360-actividad-' + sesion.session.user.id, String(Date.now())) } catch {}
+        }
         window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
       }
     } catch {
@@ -101,6 +108,10 @@ export default function LoginPage() {
       } else if (resultado === 'pendiente') {
         setRegistroEnviado('pendiente')
       } else {
+        const { data: sesion } = await supabase.auth.getSession()
+        if (sesion.session?.user.id) {
+          try { localStorage.setItem('h360-actividad-' + sesion.session.user.id, String(Date.now())) } catch {}
+        }
         window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
       }
     } catch (error) {

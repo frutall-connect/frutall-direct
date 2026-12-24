@@ -1,5 +1,6 @@
 import './globals.css'
 
+import CierrePorInactividad from '@/components/auth/CierrePorInactividad'
 import AvisosApp from '@/components/feedback/AvisosApp'
 import AppChrome from '@/components/layout/AppChrome'
 
@@ -43,6 +44,7 @@ export default function RootLayout({
 
       <body className="bg-white">
 
+        <CierrePorInactividad />
         <AvisosApp />
         <AppChrome>{children}</AppChrome>
 
