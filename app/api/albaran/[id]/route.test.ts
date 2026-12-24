@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => {
 vi.mock('@supabase/supabase-js', () => ({ createClient: mocks.createClient }))
 vi.mock('@react-pdf/renderer', () => ({ renderToStream: mocks.renderToStream }))
 vi.mock('@/components/pdf/AlbaranPDF', () => ({ default: mocks.AlbaranPDF }))
+const avisos = vi.hoisted(() => ({ avisar: vi.fn() }))
+vi.mock('@/lib/avisosApp', () => avisos)
 vi.mock('@/lib/supabaseClient', () => ({
   supabase: { auth: { getSession: mocks.getSession } }
 }))
@@ -161,15 +163,13 @@ describe('botón de albarán', () => {
 
   it('cierra la ventana y muestra el error cuando no hay autorización', async () => {
     const close = vi.fn()
-    const alertMock = vi.fn()
     vi.stubGlobal('window', { open: vi.fn(() => ({ location: { replace: vi.fn() }, close })) })
-    vi.stubGlobal('alert', alertMock)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ error: 'Sin permiso' }, { status: 403 })))
     mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'token' } }, error: null })
 
     await generarAlbaran({ id: 'pedido-1' })
 
     expect(close).toHaveBeenCalled()
-    expect(alertMock).toHaveBeenCalledWith('Sin permiso')
+    expect(avisos.avisar).toHaveBeenCalledWith('Sin permiso')
   })
 })

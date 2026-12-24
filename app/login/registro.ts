@@ -36,42 +36,36 @@ async function prepararPerfil(): Promise<'listo' | 'incompleto' | 'pendiente'> {
 
   const perfil = await cargarPerfilComercial(data.user.id)
   if (perfil) {
+    const { resolverDestino } = await import('@/lib/resolverDestino')
+    const destino = await resolverDestino()
+    if (destino.connect || destino.administrador) return 'listo'
     if (perfil.rol === 'cliente' && validarDatosComerciales(perfil.datos).length > 0) return 'incompleto'
-    return comprobarAutorizacion(perfil.rol, data.user.user_metadata)
+    return comprobarAutorizacion(perfil.rol)
   }
 
   const datos = datosDelRegistro(data.user.user_metadata)
   if (!datos) return 'incompleto'
 
   const resultado = await guardarPerfilComercial(data.user.id, datos, false)
-  if (resultado === 'guardado') return comprobarAutorizacion('cliente', data.user.user_metadata)
+  if (resultado === 'guardado') return comprobarAutorizacion('cliente')
   if (resultado === 'conflicto') {
     const existente = await cargarPerfilComercial(data.user.id)
     if (!existente) throw new Error('No se pudo consultar el perfil creado')
     if (existente.rol === 'cliente' && validarDatosComerciales(existente.datos).length > 0) return 'incompleto'
-    return comprobarAutorizacion(existente.rol, data.user.user_metadata)
+    return comprobarAutorizacion(existente.rol)
   }
   throw new Error('No se pudo confirmar la creación del perfil')
 }
 
-async function comprobarAutorizacion(rol: string, _metadata: Record<string, unknown>): Promise<'listo' | 'pendiente'> {
-  if (rol.trim().toLowerCase() !== 'cliente') return 'listo'
-  const [direct, productor, almacen] = await Promise.all([
-    supabase.rpc('frutall_mis_modalidades'),
-    supabase.rpc('h360_mi_productor'),
-    supabase.rpc('h360_mi_almacen')
-  ])
-  if (direct.error) throw direct.error
-  if (productor.error) throw productor.error
-  if (almacen.error) throw almacen.error
-  const aprobado = (x: unknown) => !!x && typeof x === 'object' && 'estado' in x && x.estado === 'aprobado'
-  const d = !!direct.data && typeof direct.data === 'object' && 'autorizado' in direct.data && direct.data.autorizado === true
-  const total = Number(d) + Number(aprobado(productor.data)) + Number(aprobado(almacen.data))
-  return total === 1 ? 'listo' : 'pendiente'
+async function comprobarAutorizacion(rol: string): Promise<'listo' | 'pendiente'> {
+  if (['admin', 'superadmin'].includes(rol.trim().toLowerCase())) return 'listo'
+  const { resolverDestino } = await import('@/lib/resolverDestino')
+  const destino = await resolverDestino()
+  return destino.direct || destino.connect ? 'listo' : 'pendiente'
 }
 
 async function cerrarSesionPendiente(resultado: 'listo' | 'incompleto' | 'pendiente') {
-  if (resultado === 'pendiente') await supabase.auth.signOut()
+  if (resultado === 'pendiente') await supabase.auth.signOut({ scope: 'local' })
   return resultado
 }
 
@@ -80,8 +74,7 @@ export async function registrarCliente(
   password: string,
   datos: DatosComerciales,
   redirectTo: string,
-  aceptacionPrueba: { condiciones: boolean; avisoPrivacidadLeido: boolean },
-  espacio: 'direct' | 'connect' = 'direct'
+  aceptacionPrueba: { condiciones: boolean; avisoPrivacidadLeido: boolean }
 ) {
   if (!aceptacionPrueba.condiciones || !aceptacionPrueba.avisoPrivacidadLeido) return 'documentos_no_aceptados'
   const comerciales = datosDelRegistro({ datos_comerciales: datos })
@@ -95,7 +88,6 @@ export async function registrarCliente(
     options: {
       data: {
         datos_comerciales: comerciales,
-        espacio_solicitado: espacio,
         aceptacion_documentos_prueba: {
           version: 'demo-2026-12-12',
           condiciones_uso_aceptadas_solo_demo: true,

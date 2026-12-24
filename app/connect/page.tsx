@@ -116,6 +116,11 @@ export default function Connect() {
     void cargar().catch(e => { setMensaje(String(e.message)); setLoaded(true) })
   }, [])
   useEffect(() => {
+    const abrir = () => setSeccion('solicitudes')
+    window.addEventListener('h360-abrir-conversacion', abrir)
+    return () => window.removeEventListener('h360-abrir-conversacion', abrir)
+  }, [])
+  useEffect(() => {
     if (!esComprador) return
     let activo = true
     let consultando = false

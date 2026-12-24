@@ -40,10 +40,10 @@ describe('perfil comercial', () => {
       direccion: ' Calle 1 ',
       poblacion: '',
       cif: '123'
-    })).toEqual(['empresa', 'contacto', 'telefono'])
+    })).toEqual(['empresa', 'contacto', 'telefono', 'poblacion'])
     expect(validarDatosComerciales(datos)).toEqual([])
     expect(validarDatosComerciales(null)).toEqual([
-      'empresa', 'contacto', 'telefono', 'direccion', 'cif'
+      'empresa', 'contacto', 'telefono', 'direccion', 'poblacion', 'cif'
     ])
   })
 

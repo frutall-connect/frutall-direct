@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  signOut: vi.fn(),
   signUp: vi.fn(),
   signInWithPassword: vi.fn(),
   getUser: vi.fn(),
@@ -10,7 +12,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/supabaseClient', () => ({
   supabase: {
+    rpc: mocks.rpc,
     auth: {
+      signOut: mocks.signOut,
       signUp: mocks.signUp,
       signInWithPassword: mocks.signInWithPassword,
       getUser: mocks.getUser
@@ -21,7 +25,7 @@ vi.mock('@/app/cuenta/perfilComercial', () => ({
   cargarPerfilComercial: mocks.cargarPerfilComercial,
   guardarPerfilComercial: mocks.guardarPerfilComercial,
   validarDatosComerciales: (perfil: Record<string, string | null>) =>
-    ['empresa', 'contacto', 'telefono', 'direccion', 'cif'].filter(campo => !perfil[campo]?.trim())
+    ['empresa', 'contacto', 'telefono', 'direccion', 'poblacion', 'cif'].filter(campo => !perfil[campo]?.trim())
 }))
 
 import { confirmarRegistro, datosDelRegistro, iniciarSesion, registrarCliente } from './registro'
@@ -43,13 +47,15 @@ const user = {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  mocks.rpc.mockResolvedValue({ data: { autorizado: true }, error: null })
+  mocks.signOut.mockResolvedValue({ error: null })
   mocks.getUser.mockResolvedValue({ data: { user }, error: null })
   mocks.cargarPerfilComercial.mockResolvedValue(null)
   mocks.guardarPerfilComercial.mockResolvedValue('guardado')
 })
 
 describe('registro y autenticación', () => {
-  it('valida los cinco campos antes de crear la cuenta', async () => {
+  it('valida los campos obligatorios antes de crear la cuenta', async () => {
     for (const campo of Object.keys(datos) as (keyof typeof datos)[]) {
       expect(await registrarCliente('correo', 'clave', { ...datos, [campo]: ' ' }, 'https://example.test/auth/confirmar', aceptacionPrueba))
         .toBe('incompleto_registro')

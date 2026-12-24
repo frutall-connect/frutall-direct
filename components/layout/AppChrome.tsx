@@ -20,7 +20,7 @@ const linksCompra: MenuLink[] = [
 ]
 
 const linksAdmin: MenuLink[] = [
-  { href: '/connect', label: 'Connect · Productores y ofertas', icon: '🌱' },
+  { href: '/connect', label: 'Connect - Productores y ofertas', icon: '🌱' },
   { href: '/admin', label: 'Panel de administración', icon: '🏠' },
   { href: '/admin/dashboard', label: 'Indicadores', icon: '📊' },
   { href: '/admin/crm', label: 'CRM de clientes', icon: '📈' },
@@ -53,8 +53,6 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
   const [grupoAbierto, setGrupoAbierto] = useState<MenuGroupId | null>(null)
   const [autenticado, setAutenticado] = useState(false)
   const [rol, setRol] = useState('')
-  const [directPermitido, setDirectPermitido] = useState(false)
-  const [connectPermitido, setConnectPermitido] = useState(false)
   const [accesoCargado, setAccesoCargado] = useState(false)
   const [accesoPermitido, setAccesoPermitido] = useState(false)
   const [incidenciasPendientes, setIncidenciasPendientes] = useState(0)
@@ -66,7 +64,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let vigente = true
-    const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba', '/revision']
+    const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba']
     const esRutaPublica = rutasPublicas.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
 
     async function validarAcceso() {
@@ -93,31 +91,29 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
       setAutenticado(true)
       const destino = await resolverDestino()
       if (!vigente) return
-      const normalizado = destino.rol
-      const directo = destino.direct
-      const connect = destino.connect
       const rutaConnect = pathname === '/connect' || pathname.startsWith('/connect/')
       const rutaAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
       const rutaAlmacen = pathname === '/almacen' || pathname.startsWith('/almacen/')
-      const selector = pathname === '/espacios'
-      setDirectPermitido(directo)
-      setConnectPermitido(connect || destino.administrador)
-      const autorizado = destino.administrador || (selector ? (directo || connect)
-        : pathname === "/cuenta" && destino.inicio === "/login?estado=pendiente" ? true : rutaAdmin || rutaAlmacen ? false : rutaConnect ? connect : directo)
+      const autorizado = destino.administrador || (rutaConnect ? destino.connect
+        : rutaAdmin || rutaAlmacen ? false
+        : pathname === '/cuenta' ? true : destino.direct)
       if (!autorizado) {
         setAccesoCargado(true)
         setAccesoPermitido(false)
-        router.replace(destino.inicio === '/login?estado=pendiente' ? '/login?estado=pendiente' : destino.inicio)
+        router.replace(destino.inicio)
         return
       }
-      setRol(normalizado)
+      setRol(destino.rol)
       setAccesoPermitido(true)
       setAccesoCargado(true)
     }
 
-    void validarAcceso().catch(() => { if (vigente) { setAccesoPermitido(false); setAccesoCargado(true); router.replace("/login?estado=pendiente") } })
+    const comprobar = () => { void validarAcceso().catch(() => {
+      if (vigente) { setAccesoPermitido(false); setAccesoCargado(true); router.replace('/login?estado=pendiente') }
+    }) }
+    comprobar()
     const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      window.setTimeout(() => { if (vigente) void validarAcceso().catch(() => { if (vigente) { setAccesoPermitido(false); setAccesoCargado(true); router.replace("/login?estado=pendiente") } }) }, 0)
+      window.setTimeout(() => { if (vigente) comprobar() }, 0)
     })
 
     return () => {
@@ -154,12 +150,12 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', cerrarConEscape)
   }, [menuAbierto])
 
-  const rutasSinCabecera = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba', '/revision']
+  const rutasSinCabecera = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba']
   const mostrarCabecera = !rutasSinCabecera.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
   const esAdmin = rol === 'admin' || rol === 'superadmin'
   const esAlmacen = rol === 'almacen'
 
-  const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba', '/revision']
+  const rutasPublicas = ['/login', '/reset-password', '/auth/confirmar', '/auth/callback', '/documentos-prueba']
   const esRutaPublica = rutasPublicas.some(ruta => pathname === ruta || pathname.startsWith(`${ruta}/`))
 
   if (!esRutaPublica && (!accesoCargado || !accesoPermitido)) {
@@ -171,7 +167,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
   }
 
   async function cerrarSesion() {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })
     setMenuAbierto(false)
     router.replace('/login')
   }
@@ -218,7 +214,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
       {mostrarCabecera && (
         <header className="sticky top-0 z-[100] border-b border-black/10 bg-[#f5f3eb]/95 shadow-sm backdrop-blur">
           <div className="relative mx-auto flex h-16 max-w-screen-lg items-center justify-between px-4">
-            <Link href={rol === "admin" || rol === "superadmin" ? "/admin" : connectPermitido && !directPermitido ? "/connect" : "/"} aria-label="Hortofrut360, inicio" className="min-w-0 shrink">
+            <Link href="/" aria-label="Hortofrut360, inicio" className="min-w-0 shrink">
               <Image src="/logo-hortofrut360.png" alt="Hortofrut360" width={640} height={130} priority className="block h-auto max-h-8 w-[min(43vw,180px)] object-contain sm:max-h-10 sm:w-[200px]" />
             </Link>
 
@@ -251,12 +247,10 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
               <>
                 <button type="button" aria-label="Cerrar menú" onClick={() => setMenuAbierto(false)} className="fixed inset-16 z-40 cursor-default" />
                 <nav id="menu-principal-frutall" aria-label="Menú principal" className="absolute right-3 top-full z-50 mt-2 max-h-[80vh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border border-gray-200 bg-white py-2 shadow-2xl">
-                  
-                  {directPermitido && <Link href="/" onClick={() => setMenuAbierto(false)} aria-current={pathname === '/' ? 'page' : undefined} className="block border-b border-gray-100 px-4 py-3 font-bold text-gray-900 hover:bg-gray-50">🏠 Inicio</Link>}
-                  {directPermitido && grupo('comprar', 'Compra', '🛍️', autenticado ? linksCompra : linksCompra.filter(enlace => enlace.href === '/productos' || enlace.href === '/ofertas' || enlace.href === '/carrito'))}
-                  {autenticado && directPermitido && grupo('cuenta', 'Mi cuenta', '👤', [{ href: '/cuenta', label: 'Datos de mi cuenta', icon: '⚙️' }])}
+                  <Link href="/" onClick={() => setMenuAbierto(false)} aria-current={pathname === '/' ? 'page' : undefined} className="block border-b border-gray-100 px-4 py-3 font-bold text-gray-900 hover:bg-gray-50">🏠 Inicio</Link>
+                  {grupo('comprar', 'Compra', '🛍️', autenticado ? linksCompra : linksCompra.filter(enlace => enlace.href === '/productos' || enlace.href === '/ofertas' || enlace.href === '/carrito'))}
+                  {autenticado && grupo('cuenta', 'Mi cuenta', '👤', [{ href: '/cuenta', label: 'Datos de mi cuenta', icon: '⚙️' }])}
                   {esAdmin && grupo('admin', 'Administración', '🛠️', linksAdmin)}
-                  {connectPermitido && <Link href="/connect" onClick={() => setMenuAbierto(false)} className="block px-4 py-3 font-bold text-green-800">🌱 Connect · Mi producción</Link>}
                   {esAlmacen && grupo('almacen', 'Almacén', '📦', linksAlmacen)}
                   {autenticado ? (
                     <button type="button" onClick={() => void cerrarSesion()} className="w-full px-4 py-3 text-left font-bold text-red-700 hover:bg-red-50">🚪 Cerrar sesión</button>
@@ -281,7 +275,3 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
     </>
   )
 }
-
-
-
-

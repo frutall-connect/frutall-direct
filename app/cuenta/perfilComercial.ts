@@ -26,6 +26,7 @@ export function validarDatosComerciales(
     'contacto',
     'telefono',
     'direccion',
+    'poblacion',
     'cif'
   ]
 

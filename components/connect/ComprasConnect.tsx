@@ -1,7 +1,7 @@
 'use client'
-import { confirmar } from '@/lib/avisosApp'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
+import { confirmar } from '@/lib/avisosApp'
 import ChatConnect from './ChatConnect'
 
 type Solicitud = { id:string; producto:string; variedad:string; kg:number; precio:number; estado:string; creado_en:string; contraparte:string }

@@ -42,7 +42,7 @@ export default function ConfirmarCuenta() {
         {estado === 'listo' && (
           <div className="mt-6">
             <p role="status">Cuenta confirmada y perfil disponible.</p>
-            <Link href="/espacios" className="block mt-4 font-bold text-green-700">Continuar</Link>
+            <Link href="/inicio" className="block mt-4 font-bold text-green-700">Continuar</Link>
           </div>
         )}
         {estado === 'incompleto' && (

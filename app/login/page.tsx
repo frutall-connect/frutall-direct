@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
 import { supabase } from '@/lib/supabaseClient'
+import { resolverDestino } from '@/lib/resolverDestino'
 import { iniciarSesion, registrarCliente } from './registro'
 
 export default function LoginPage() {
@@ -70,7 +71,7 @@ export default function LoginPage() {
         if (sesion.session?.user.id) {
           try { localStorage.setItem('h360-actividad-' + sesion.session.user.id, String(Date.now())) } catch {}
         }
-        window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
+        window.location.href = resultado === 'incompleto' ? '/cuenta' : (await resolverDestino()).inicio
       }
     } catch {
       console.error('Error al iniciar sesión o preparar el perfil')
@@ -112,7 +113,7 @@ export default function LoginPage() {
         if (sesion.session?.user.id) {
           try { localStorage.setItem('h360-actividad-' + sesion.session.user.id, String(Date.now())) } catch {}
         }
-        window.location.href = resultado === 'incompleto' ? '/cuenta' : '/'
+        window.location.href = resultado === 'incompleto' ? '/cuenta' : (await resolverDestino()).inicio
       }
     } catch (error) {
       const fallo = error as { code?: string; message?: string }
